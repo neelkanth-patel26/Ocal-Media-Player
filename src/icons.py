@@ -97,14 +97,113 @@ def get_navigation_icon(name, color, selected_color):
     return icon
 
 
+def draw_web_media_glyph(painter, name, color, rect):
+    """Draw clean, SVG-style geometric vector icons for media tiles and brand badges."""
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    sx = rect.width() / 24.0
+    sy = rect.height() / 24.0
+    painter.translate(rect.x(), rect.y())
+    painter.scale(sx, sy)
+
+    col = QColor(color)
+    pen = QPen(col, 1.85, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+
+    if name == 'brand_play':
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(col))
+        tri = QPainterPath()
+        tri.moveTo(8.5, 5.8)
+        tri.lineTo(18.6, 12.0)
+        tri.lineTo(8.5, 18.2)
+        tri.closeSubpath()
+        painter.drawPath(tri)
+    elif name == 'video':
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(QRectF(3.0, 5.0, 18.0, 14.0), 3.0, 3.0)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(col))
+        tri = QPainterPath()
+        tri.moveTo(10.0, 8.7)
+        tri.lineTo(15.8, 12.0)
+        tri.lineTo(10.0, 15.3)
+        tri.closeSubpath()
+        painter.drawPath(tri)
+    elif name == 'stream':
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawArc(QRectF(3.5, 3.5, 17.0, 17.0), 40 * 16, 100 * 16)
+        painter.drawArc(QRectF(3.5, 3.5, 17.0, 17.0), 220 * 16, 100 * 16)
+        painter.drawArc(QRectF(6.8, 6.8, 10.4, 10.4), 40 * 16, 100 * 16)
+        painter.drawArc(QRectF(6.8, 6.8, 10.4, 10.4), 220 * 16, 100 * 16)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(col))
+        painter.drawEllipse(QPointF(12.0, 12.0), 2.1, 2.1)
+    elif name in {'heart_outline', 'heart_fill'}:
+        heart = QPainterPath()
+        heart.moveTo(12.0, 20.4)
+        heart.cubicTo(11.6, 20.1, 3.5, 14.5, 3.5, 8.9)
+        heart.cubicTo(3.5, 5.8, 5.9, 3.8, 8.5, 3.8)
+        heart.cubicTo(10.2, 3.8, 11.4, 4.7, 12.0, 5.8)
+        heart.cubicTo(12.6, 4.7, 13.8, 3.8, 15.5, 3.8)
+        heart.cubicTo(18.1, 3.8, 20.5, 5.8, 20.5, 8.9)
+        heart.cubicTo(20.5, 14.5, 12.4, 20.1, 12.0, 20.4)
+        heart.closeSubpath()
+        if name == 'heart_fill':
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(col))
+            painter.drawPath(heart)
+        else:
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(col, 1.75, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            painter.drawPath(heart)
+    else:
+        # Clean beamed eighth-note vector (Lucide-inspired)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        stem = QPainterPath()
+        stem.moveTo(9.0, 17.5)
+        stem.lineTo(9.0, 5.8)
+        stem.lineTo(19.0, 4.3)
+        stem.lineTo(19.0, 15.5)
+        painter.drawPath(stem)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(col))
+        painter.drawEllipse(QPointF(6.8, 17.8), 2.7, 2.3)
+        painter.drawEllipse(QPointF(16.8, 15.8), 2.7, 2.3)
+
+    painter.restore()
+
+
+def get_centered_icon(name, color='#ffffff', icon_size=15, box_size=36):
+    """Return a cached 2x HiDPI QIcon centered inside a fixed-size transparent box (prevents QTableWidget stretching)."""
+    key = ('centered', name, color, icon_size, box_size)
+    if key in _CACHE:
+        return _CACHE[key]
+
+    dpr = 2
+    pix = QPixmap(box_size * dpr, box_size * dpr)
+    pix.setDevicePixelRatio(dpr)
+    pix.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    offset = (box_size - icon_size) / 2.0
+    draw_web_media_glyph(p, name, color, QRectF(offset, offset, icon_size, icon_size))
+    p.end()
+    icon = QIcon(pix)
+    _CACHE[key] = icon
+    return icon
+
+
 def get_icon(name, color='#ffffff', size=24):
-    """Return a cached QIcon rendered via the Segoe Fluent Icon pack."""
+    """Return a cached 2x HiDPI QIcon rendered via the Segoe Fluent Icon pack."""
     key = (name, color, size)
     if key in _CACHE:
         return _CACHE[key]
 
     fam = _init_font()
-    pix = QPixmap(size, size)
+    dpr = 2
+    pix = QPixmap(size * dpr, size * dpr)
+    pix.setDevicePixelRatio(dpr)
     pix.fill(Qt.GlobalColor.transparent)
     p = QPainter(pix)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)

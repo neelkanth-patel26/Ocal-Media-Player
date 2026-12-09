@@ -228,7 +228,7 @@ QFrame#left_drawer QFrame#sidebar {{
 QFrame#card, QFrame#queue {{
     background: {bg_card};
     border: {border_card};
-    border-radius: 8px;
+    border-radius: 10px;
 }}
 QFrame#right_drawer {{
     background: {bg_drawer};
@@ -301,22 +301,23 @@ QLabel {{
     color: {text_primary};
 }}
 QLabel#brand {{
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 700;
     color: {text_strong};
     letter-spacing: -0.2px;
 }}
 QLabel#eyebrow {{
     font-size: 10px;
-    color: {accent};
-    font-weight: 700;
-    letter-spacing: 1.5px;
+    color: {text_muted};
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    padding-left: 4px;
 }}
 QLabel#heading {{
-    font-size: 26px;
+    font-size: 22px;
     font-weight: 600;
     color: {text_strong};
-    letter-spacing: -0.5px;
+    letter-spacing: -0.4px;
 }}
 QLabel#muted {{
     color: {text_muted};
@@ -339,8 +340,8 @@ QPushButton {{
     background: {btn_bg};
     color: {text_primary};
     border: {btn_border};
-    border-radius: 6px;
-    padding: 7px 14px;
+    border-radius: 7px;
+    padding: 6px 12px;
     font-weight: 500;
     font-size: 12px;
 }}
@@ -353,7 +354,8 @@ QPushButton:pressed {{
     border-color: {btn_border};
 }}
 QPushButton:focus {{
-    border: 2px solid {accent};
+    outline: none;
+    border-color: {btn_hover_border};
 }}
 QPushButton:disabled {{
     color: {text_disabled};
@@ -378,45 +380,47 @@ QPushButton#nav {{
     text-align: left;
     border: 1px solid transparent;
     background: transparent;
-    padding: 10px 14px;
-    min-height: 24px;
-    border-radius: 10px;
+    padding: 7px 10px;
+    min-height: 18px;
+    border-radius: 7px;
     color: {nav_text};
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 500;
-    qproperty-iconSize: 24px 24px;
+    qproperty-iconSize: 16px 16px;
 }}
 QPushButton#nav:checked {{
-    background: {accent};
-    color: {text};
-    border-color: {accent};
+    background: rgba({r}, {g}, {b}, 0.14);
+    color: {text_strong};
+    border-color: transparent;
     font-weight: 600;
 }}
 QPushButton#nav:hover {{
     background: {nav_hover};
     color: {nav_checked_text};
-    border-color: {btn_hover_border};
+    border-color: transparent;
 }}
 QPushButton#nav:checked:hover {{
-    background: {hover};
-    color: {text};
-    border-color: {hover};
+    background: rgba({r}, {g}, {b}, 0.19);
+    color: {text_strong};
+    border-color: transparent;
 }}
 QPushButton#nav:pressed {{
-    background: rgba({r}, {g}, {b}, 0.25);
+    background: rgba({r}, {g}, {b}, 0.22);
 }}
 QPushButton#nav:checked:pressed {{
-    background: {pressed};
-    color: {text};
-    border-color: {pressed};
+    background: rgba({r}, {g}, {b}, 0.24);
+    color: {text_strong};
+    border-color: transparent;
 }}
 QPushButton#nav:focus {{
-    border: 1px solid {accent};
+    outline: none;
+    border-color: transparent;
 }}
 QPushButton#chip {{
-    border-radius: 13px;
-    padding: 5px 12px;
+    border-radius: 12px;
+    padding: 4px 11px;
     font-size: 11px;
+    font-weight: 500;
     background: {chip_bg};
     border: {chip_border};
     color: {chip_text};
@@ -426,20 +430,24 @@ QPushButton#chip:hover {{
     color: {text_strong};
 }}
 QPushButton#chip:checked {{
-    color: {text};
-    background: {accent};
-    border: 1px solid {accent};
+    color: {text_strong};
+    background: rgba({r}, {g}, {b}, 0.16);
+    border: 1px solid transparent;
     font-weight: 600;
 }}
 QPushButton#chip:checked:hover {{
-    background: {hover};
-    border-color: {hover};
-    color: {text};
+    background: rgba({r}, {g}, {b}, 0.22);
+    border-color: transparent;
+    color: {text_strong};
 }}
 QPushButton#chip:checked:pressed {{
-    background: {pressed};
-    border-color: {pressed};
-    color: {text};
+    background: rgba({r}, {g}, {b}, 0.28);
+    border-color: transparent;
+    color: {text_strong};
+}}
+QPushButton#chip:focus {{
+    outline: none;
+    border-color: transparent;
 }}
 QPushButton#transport_round {{
     background: transparent;

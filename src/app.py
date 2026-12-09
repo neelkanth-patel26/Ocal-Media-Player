@@ -35,8 +35,8 @@ if __package__ is None or __package__ == '':
         make_accent_palette
     )
     from src.dialogs import FluentDialog
-    from src.icons import get_icon, get_navigation_icon
-    from src.artwork import get_media_artwork, clear_artwork_cache, create_fallback_artwork, set_active_accent
+    from src.icons import get_icon, get_navigation_icon, draw_web_media_glyph, get_centered_icon
+    from src.artwork import get_media_artwork, clear_artwork_cache, create_fallback_artwork, set_active_accent, create_brand_badge, fallback_colors
     from src.metadata import extract_media_metadata
     from src.settings_view import SettingsView
     from src.updater import CURRENT_VERSION
@@ -52,8 +52,8 @@ else:
         make_accent_palette
     )
     from .dialogs import FluentDialog
-    from .icons import get_icon, get_navigation_icon
-    from .artwork import get_media_artwork, clear_artwork_cache, create_fallback_artwork, set_active_accent
+    from .icons import get_icon, get_navigation_icon, draw_web_media_glyph, get_centered_icon
+    from .artwork import get_media_artwork, clear_artwork_cache, create_fallback_artwork, set_active_accent, create_brand_badge, fallback_colors
     from .metadata import extract_media_metadata
     from .settings_view import SettingsView
     from .updater import CURRENT_VERSION
@@ -111,25 +111,45 @@ class MediaThumbnail(QWidget):
 
     def paintEvent(self, event):
         p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        rect = self.rect().adjusted(1, 1, -1, -1)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(0.5, 0.5, self.width() - 1.0, self.height() - 1.0)
         path = QPainterPath()
-        path.addRoundedRect(QRectF(rect), 6, 6)
+        path.addRoundedRect(rect, 7.5, 7.5)
 
         if self.pixmap and not self.pixmap.isNull():
             p.setClipPath(path)
             scaled = self.pixmap.scaled(
-                42, 42,
+                self.width(), self.height(),
                 Qt.AspectRatioMode.KeepAspectRatioByExpanding,
                 Qt.TransformationMode.SmoothTransformation
             )
             p.drawPixmap(0, 0, scaled)
             p.setClipping(False)
-            p.setPen(QPen(QColor(0, 0, 0, 30) if self.is_light else QColor(255, 255, 255, 30), 1))
+            p.setPen(QPen(QColor(0, 0, 0, 24) if self.is_light else QColor(255, 255, 255, 28), 1.0))
             p.drawPath(path)
         else:
-            p.drawPixmap(0, 0, create_fallback_artwork(
-                self.kind, 42, 6, self.accent or WIN11_ACCENT, self.is_light))
+            if not self.kind:
+                top_col = QColor('#efefef' if self.is_light else '#2c2c2c')
+                bot_col = QColor('#e5e5e5' if self.is_light else '#222222')
+                ink = QColor('#737373' if self.is_light else '#8a8a8a')
+            else:
+                surface, ink = fallback_colors(self.accent or WIN11_ACCENT, self.is_light)
+                top_col = surface.lighter(108 if not self.is_light else 102)
+                bot_col = surface.darker(106 if not self.is_light else 103)
+
+            grad = QLinearGradient(0, 0, self.width(), self.height())
+            grad.setColorAt(0.0, top_col)
+            grad.setColorAt(1.0, bot_col)
+            p.fillPath(path, grad)
+
+            icon_name = 'video' if self.kind == 'Video' else ('stream' if self.kind == 'Stream' else 'music')
+            icon_size = self.width() * 0.48
+            offset = (self.width() - icon_size) / 2.0
+            draw_web_media_glyph(p, icon_name, ink, QRectF(offset, offset, icon_size, icon_size))
+
+            p.setPen(QPen(QColor(0, 0, 0, 22) if self.is_light else QColor(255, 255, 255, 28), 1.0))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(path)
         p.end()
 
 
@@ -213,6 +233,33 @@ class ClickableSlider(QSlider):
             event.accept()
         else:
             super().mouseReleaseEvent(event)
+
+
+class ResponsiveGridView(QListWidget):
+    """IconMode QListWidget that dynamically stretches card columns to eliminate right-side gaps."""
+    def __init__(self, *args, min_cell_width=168, cell_height=218, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._min_cell_width = min_cell_width
+        self._cell_height = cell_height
+        self._last_cell_w = 0
+
+    def update_grid_geometry(self):
+        avail = self.viewport().width() - 4
+        if avail < self._min_cell_width:
+            return
+        cols = max(1, avail // self._min_cell_width)
+        cell_w = max(self._min_cell_width, avail // cols)
+        if cell_w != self._last_cell_w:
+            self._last_cell_w = cell_w
+            self.setGridSize(QSize(cell_w, self._cell_height))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.update_grid_geometry()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.update_grid_geometry()
 
 
 class FolderScan(QThread):
@@ -468,37 +515,27 @@ class PlayerWindow(QMainWindow):
 
         # Left Sidebar (Windows 11 NavigationView)
         self.sidebar = QFrame(objectName='sidebar')
-        self.sidebar.setFixedWidth(220)
+        self.sidebar.setFixedWidth(204)
         self.sidebar.setMouseTracking(True)
         side = QVBoxLayout(self.sidebar)
-        side.setContentsMargins(12, 16, 12, 16)
-        side.setSpacing(6)
+        side.setContentsMargins(10, 14, 10, 12)
+        side.setSpacing(3)
 
         # Windows 11 App Header & Brand
         brand_row = QHBoxLayout()
-        brand_row.setContentsMargins(4, 2, 4, 10)
-        brand_row.setSpacing(10)
+        brand_row.setContentsMargins(4, 2, 4, 8)
+        brand_row.setSpacing(9)
 
         accent = self.palette['accent']
         accent_base = self.palette.get('base', accent)
         accent_text = self.palette['text']
-        nav_icon_color = '#444444' if self.is_light else '#cccccc'
+        nav_icon_color = '#555555' if self.is_light else '#a8a8b0'
         primary_icon = '#1b1b1b' if self.is_light else '#ffffff'
         cap_color = '#333333' if self.is_light else '#cccccc'
 
         self.icon_badge = QLabel()
-        self.icon_badge.setFixedSize(26, 26)
-        self.icon_badge.setStyleSheet(
-            f'background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {accent}, stop:1 {accent_base});'
-            'border-radius: 6px;'
-        )
-        p_pix = QPixmap(26, 26)
-        p_pix.fill(Qt.GlobalColor.transparent)
-        bp = QPainter(p_pix)
-        bp.setRenderHint(QPainter.RenderHint.Antialiasing)
-        get_icon('play', accent_text, 16).paint(bp, QRect(5, 5, 16, 16))
-        bp.end()
-        self.icon_badge.setPixmap(p_pix)
+        self.icon_badge.setFixedSize(24, 24)
+        self.icon_badge.setPixmap(create_brand_badge(accent, accent_base, accent_text, 24))
         brand_row.addWidget(self.icon_badge)
 
         self.brand_title = label('Ocal Media Player', 'brand')
@@ -531,7 +568,7 @@ class PlayerWindow(QMainWindow):
         ]
         for key, display_text, icon_name in nav_items:
             b = button(display_text, lambda checked=False, t=key: self.navigate(t), 'nav')
-            b.setIcon(get_navigation_icon(icon_name, nav_icon_color, accent_text))
+            b.setIcon(get_navigation_icon(icon_name, nav_icon_color, accent))
             b.setCheckable(True)
             side.addWidget(b)
             self.nav[key] = b
@@ -547,17 +584,17 @@ class PlayerWindow(QMainWindow):
         side.addWidget(self.sidebar_divider)
 
         self.settings_btn = button('Settings', lambda checked=False: self.navigate('Settings'), 'nav')
-        self.settings_btn.setIcon(get_navigation_icon('settings', nav_icon_color, accent_text))
+        self.settings_btn.setIcon(get_navigation_icon('settings', nav_icon_color, accent))
         self.settings_btn.setCheckable(True)
         side.addWidget(self.settings_btn)
         self.nav['Settings'] = self.settings_btn
 
         self.shortcuts_btn = button('Shortcuts', self.shortcuts_dialog, 'nav')
-        self.shortcuts_btn.setIcon(get_navigation_icon('keyboard', nav_icon_color, accent_text))
+        self.shortcuts_btn.setIcon(get_navigation_icon('keyboard', nav_icon_color, accent))
         side.addWidget(self.shortcuts_btn)
 
         self.about_btn = button('About', self.about, 'nav')
-        self.about_btn.setIcon(get_navigation_icon('info', nav_icon_color, accent_text))
+        self.about_btn.setIcon(get_navigation_icon('info', nav_icon_color, accent))
         side.addWidget(self.about_btn)
 
         self.body_layout.addWidget(self.sidebar)
@@ -719,12 +756,12 @@ class PlayerWindow(QMainWindow):
         self.collection_stack.addWidget(self.table)
 
         # Page 1: Grid View (Artwork Cards)
-        self.grid_view = QListWidget(objectName='grid_view')
+        self.grid_view = ResponsiveGridView(objectName='grid_view')
         self.grid_view.setViewMode(QListWidget.ViewMode.IconMode)
         self.grid_view.setResizeMode(QListWidget.ResizeMode.Adjust)
-        self.grid_view.setGridSize(QSize(170, 220))
+        self.grid_view.setGridSize(QSize(172, 218))
         self.grid_view.setIconSize(QSize(140, 140))
-        self.grid_view.setSpacing(12)
+        self.grid_view.setSpacing(10)
         self.grid_view.setWordWrap(True)
         self.grid_view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.grid_view.itemDoubleClicked.connect(self.grid_play)
@@ -1539,11 +1576,11 @@ class PlayerWindow(QMainWindow):
             fav_cell = QTableWidgetItem()
             fav_cell.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             if entry.get('favorite'):
-                fav_cell.setIcon(get_icon('heart_fill', self.palette['accent'], 16))
+                fav_cell.setIcon(get_centered_icon('heart_fill', self.palette['accent'], 15, 36))
                 fav_cell.setToolTip('In favorites (click to remove)')
             else:
-                fav_icon_color = 'rgba(0, 0, 0, 0.25)' if self.is_light else 'rgba(255, 255, 255, 0.22)'
-                fav_cell.setIcon(get_icon('heart_outline', fav_icon_color, 15))
+                fav_icon_color = '#9a9aa0' if self.is_light else '#6e6e73'
+                fav_cell.setIcon(get_centered_icon('heart_outline', fav_icon_color, 15, 36))
                 fav_cell.setToolTip('Click to add to favorites')
             self.table.setItem(row, 4, fav_cell)
 
@@ -1564,6 +1601,7 @@ class PlayerWindow(QMainWindow):
             item.setIcon(QIcon(art))
             item.setData(Qt.ItemDataRole.UserRole, idx)
             self.grid_view.addItem(item)
+        self.grid_view.update_grid_geometry()
 
         # Informative count label
         if self.view == 'All media':
@@ -2285,35 +2323,25 @@ class PlayerWindow(QMainWindow):
 
         cap_color = '#333333' if is_light else '#cccccc'
         primary_icon = '#1b1b1b' if is_light else '#ffffff'
-        nav_icon = '#444444' if is_light else '#cccccc'
+        nav_icon = '#555555' if is_light else '#a8a8b0'
         muted_icon = '#666666' if is_light else '#a0a0a0'
         transport_icon = '#333333' if is_light else '#d0d0d0'
 
         # 1. Brand icon badge
         if hasattr(self, 'icon_badge'):
-            self.icon_badge.setStyleSheet(
-                f'background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {accent}, stop:1 {accent_base});'
-                'border-radius: 6px;'
-            )
-            p_pix = QPixmap(26, 26)
-            p_pix.fill(Qt.GlobalColor.transparent)
-            bp = QPainter(p_pix)
-            bp.setRenderHint(QPainter.RenderHint.Antialiasing)
-            get_icon('play', accent_text, 16).paint(bp, QRect(5, 5, 16, 16))
-            bp.end()
-            self.icon_badge.setPixmap(p_pix)
+            self.icon_badge.setPixmap(create_brand_badge(accent, accent_base, accent_text, 24))
 
         # 2. Sidebar Navigation
         if hasattr(self, 'nav'):
             for key, b in self.nav.items():
                 icon_name = self.nav_icons.get(key, 'music') if hasattr(self, 'nav_icons') else 'music'
-                b.setIcon(get_navigation_icon(icon_name, nav_icon, accent_text))
+                b.setIcon(get_navigation_icon(icon_name, nav_icon, accent))
         if hasattr(self, 'settings_btn'):
-            self.settings_btn.setIcon(get_navigation_icon('settings', nav_icon, accent_text))
+            self.settings_btn.setIcon(get_navigation_icon('settings', nav_icon, accent))
         if hasattr(self, 'shortcuts_btn'):
-            self.shortcuts_btn.setIcon(get_navigation_icon('keyboard', nav_icon, accent_text))
+            self.shortcuts_btn.setIcon(get_navigation_icon('keyboard', nav_icon, accent))
         if hasattr(self, 'about_btn'):
-            self.about_btn.setIcon(get_navigation_icon('info', nav_icon, accent_text))
+            self.about_btn.setIcon(get_navigation_icon('info', nav_icon, accent))
         if hasattr(self, 'sidebar_divider'):
             div_bg = 'rgba(0, 0, 0, 0.08)' if is_light else 'rgba(255, 255, 255, 0.08)'
             self.sidebar_divider.setStyleSheet(f'background: {div_bg}; margin: 6px 2px;')

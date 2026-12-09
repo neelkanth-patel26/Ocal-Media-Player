@@ -8,7 +8,7 @@ from PySide6.QtGui import QPixmap, QPainter, QPainterPath, QColor, QPen, QLinear
 from PySide6.QtCore import Qt, QRectF, QRect
 
 from .win11 import WIN11_ACCENT, is_windows_light_theme, get_windows_accent_palette
-from .icons import get_icon
+from .icons import get_icon, draw_web_media_glyph
 
 _ART_CACHE = {}
 _ACTIVE_ACCENT = None
@@ -446,11 +446,11 @@ def round_pixmap(src, size=140, radius=8):
 
 
 def fallback_colors(accent, is_light):
-    """Flat accent-tinted surface and an icon with at least 4.5:1 contrast."""
+    """Clean elevated web-component surface and high-contrast accent icon (>= 4.5:1)."""
     tint = QColor(accent)
     if not tint.isValid():
         tint = QColor('#0078d4')
-    base = QColor('#f4f4f4' if is_light else '#242424')
+    base = QColor('#f4f4f6' if is_light else '#262629')
 
     def blend(first, second, amount):
         return QColor(*[round(a * (1 - amount) + b * amount)
@@ -461,7 +461,7 @@ def fallback_colors(accent, is_light):
         linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in channels]
         return sum(v * weight for v, weight in zip(linear, (.2126, .7152, .0722)))
 
-    surface = blend(base, tint, .10 if is_light else .16)
+    surface = blend(base, tint, .04 if is_light else .05)
     ink = QColor(tint)
     target = QColor('#000000' if is_light else '#ffffff')
     for step in range(21):
@@ -472,8 +472,40 @@ def fallback_colors(accent, is_light):
     return surface, ink
 
 
+def create_brand_badge(accent, accent_base, accent_text, size=26):
+    """Render a crisp 2x HiDPI web-component app icon badge with smooth gradient and filled play glyph."""
+    dpr = 2
+    pix = QPixmap(size * dpr, size * dpr)
+    pix.setDevicePixelRatio(dpr)
+    pix.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+    rect = QRectF(0.5, 0.5, size - 1.0, size - 1.0)
+    radius = max(5.0, size * 0.26)
+    path = QPainterPath()
+    path.addRoundedRect(rect, radius, radius)
+
+    grad = QLinearGradient(0, 0, size, size)
+    grad.setColorAt(0.0, QColor(accent))
+    grad.setColorAt(1.0, QColor(accent_base or accent))
+    p.fillPath(path, grad)
+
+    # Subtle inner glass highlight border
+    p.setPen(QPen(QColor(255, 255, 255, 52), 1.0))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.drawPath(path)
+
+    # Optically centered filled play triangle
+    glyph_size = size * 0.54
+    offset = (size - glyph_size) / 2.0
+    draw_web_media_glyph(p, 'brand_play', accent_text, QRectF(offset, offset, glyph_size, glyph_size))
+    p.end()
+    return pix
+
+
 def create_fallback_artwork(kind='Music', size=140, radius=8, accent=None, is_light=None):
-    """Generate a flat, theme-aware artwork tile without a circular backdrop."""
+    """Generate a crisp, supersampled web-component artwork tile."""
     if is_light is None:
         is_light = _ACTIVE_IS_LIGHT if _ACTIVE_IS_LIGHT is not None else is_windows_light_theme()
     if accent is None:
@@ -482,31 +514,47 @@ def create_fallback_artwork(kind='Music', size=140, radius=8, accent=None, is_li
         palette = get_windows_accent_palette(is_light)
         accent = palette.get('accent', '#0078d4' if is_light else '#60cdff')
 
-    pix = QPixmap(size, size)
-    pix.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pix)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    scale = 2
+    img = QImage(size * scale, size * scale, QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(Qt.GlobalColor.transparent)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    p.scale(scale, scale)
 
-    surface, ink = fallback_colors(accent, is_light)
+    if not kind:
+        # Empty / Nothing playing neutral slot
+        top_col = QColor('#efefef' if is_light else '#2c2c2c')
+        bot_col = QColor('#e5e5e5' if is_light else '#222222')
+        ink = QColor('#737373' if is_light else '#8a8a8a')
+    else:
+        surface, ink = fallback_colors(accent, is_light)
+        top_col = surface.lighter(108 if not is_light else 102)
+        bot_col = surface.darker(106 if not is_light else 103)
+
+    rect = QRectF(0.5, 0.5, size - 1.0, size - 1.0)
     path = QPainterPath()
-    path.addRoundedRect(QRectF(1, 1, size - 2, size - 2), radius, radius)
-    p.fillPath(path, surface)
+    path.addRoundedRect(rect, radius, radius)
 
-    # Center vector icon
+    grad = QLinearGradient(0, 0, size, size)
+    grad.setColorAt(0.0, top_col)
+    grad.setColorAt(1.0, bot_col)
+    p.fillPath(path, grad)
+
+    # Center crisp geometric SVG-style vector icon with generous web-component padding
     icon_name = 'video' if kind == 'Video' else ('stream' if kind == 'Stream' else 'music')
-    icon_size = max(20, int(size * 0.58))
-    icon = get_icon(icon_name, ink.name(), icon_size)
-    i_rect = QRect((size - icon_size) // 2, (size - icon_size) // 2, icon_size, icon_size)
-    icon.paint(p, i_rect)
+    icon_size = max(16.0, size * 0.48)
+    offset = (size - icon_size) / 2.0
+    draw_web_media_glyph(p, icon_name, ink, QRectF(offset, offset, icon_size, icon_size))
 
-    # Subtle border
-    border_col = QColor(ink)
-    border_col.setAlpha(30)
-    p.setPen(QPen(border_col, 1))
+    # Crisp 1px hairline border
+    border_col = QColor(0, 0, 0, 22) if is_light else QColor(255, 255, 255, 28)
+    p.setPen(QPen(border_col, 1.0))
     p.setBrush(Qt.BrushStyle.NoBrush)
     p.drawPath(path)
     p.end()
-    return pix
+
+    scaled = img.scaled(size, size, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    return QPixmap.fromImage(scaled)
 
 
 def clear_artwork_cache():
