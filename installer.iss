@@ -514,12 +514,12 @@ begin
   PnlViewFullEula.Visible   := (TabIdx = 2);
 
   if TabIdx = 0 then
-    LblTermsSub.Caption := 'Hardware acceleration, zero-telemetry local privacy, and permissive MIT license.'
+    LblTermsSub.Caption := 'Hardware acceleration, zero-telemetry local privacy, and All Rights Reserved license.'
   else if TabIdx = 1 then
     LblTermsSub.Caption := 'Native LibVLC 4 engine, multi-ratio video detection, and Shell thumbnails.'
   else
   begin
-    LblTermsSub.Caption := 'Official binding MIT License agreement and third-party notices.';
+    LblTermsSub.Caption := 'Official All Rights Reserved License agreement and third-party notices.';
     WizardForm.LicenseMemo.Show;
   end;
 end;
@@ -1132,7 +1132,7 @@ begin
 
   LblTermsSub := TLabel.Create(WizardForm);
   LblTermsSub.Parent := PnlTerms;
-  LblTermsSub.Caption := 'Hardware acceleration, zero-telemetry local privacy, and permissive MIT license.';
+  LblTermsSub.Caption := 'Hardware acceleration, zero-telemetry local privacy, and All Rights Reserved license.';
   LblTermsSub.Font.Name := 'Segoe UI';
   LblTermsSub.Font.Size := 8;
   LblTermsSub.Font.Color := COLOR_MUTED;
@@ -1196,8 +1196,8 @@ begin
     'Built-in playback for MP3, FLAC, M4A, WAV, AAC, OGG, OPUS, MP4, MKV, AVI, MOV, and WebM without codec packs.', CurrentAccent);
 
   CreateFeatureCard(PnlViewHighlights, ScaleX(257), ScaleY(128), ScaleX(247), ScaleY(120),
-    'PERMISSIVE LICENSE', 'Personal & Business',
-    'Free to use across personal and productivity workstations under standard open-source MIT terms.', CurrentAccent);
+    'PROPRIETARY LICENSE', 'All Rights Reserved',
+    'Source code is viewable for reference. Modifying, redistributing, or selling is prohibited.', CurrentAccent);
 
   BannerBorder := TPanel.Create(WizardForm);
   BannerBorder.Parent := PnlViewHighlights;
