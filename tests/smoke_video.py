@@ -74,6 +74,13 @@ try:
     window.fullscreen()
     app.processEvents()
     assert window.isFullScreen()
+    from unittest.mock import patch
+    with patch('src.app.QCursor') as cursor:
+        cursor.pos.return_value = window.mapToGlobal(window.rect().center())
+        window.on_overlay_idle_timeout()
+        assert window.transport.isHidden() and window.video_top_bar.isHidden()
+        window.wake_overlay_controls()
+        assert window.transport.isVisible() and window.video_top_bar.isVisible()
     window.fullscreen()
     assert not window.isFullScreen()
     print('PASS: embedded VLC video, decoded color pixels, subtitle attachment, PNG snapshot, fullscreen')

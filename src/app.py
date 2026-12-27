@@ -11,7 +11,7 @@ from PySide6.QtCore import (
     QEvent, QPoint, QPropertyAnimation, QEasingCurve
 )
 from PySide6.QtGui import (
-    QColor, QFont, QFontDatabase, QPainter, QPainterPath, QPen, QBrush,
+    QColor, QFont, QFontDatabase, QRegion, QPainter, QPainterPath, QPen, QBrush,
     QLinearGradient, QRadialGradient, QShortcut, QKeySequence, QIcon, QPixmap, QCursor
 )
 from PySide6.QtWidgets import (
@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 
 if __package__ is None or __package__ == '':
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from src.deck import RecordDeck
     from src.engine import Engine, ROOT
     from src.library import Library, AUDIO, VIDEO, clock
     from src.theme import STYLE, get_stylesheet
@@ -41,6 +42,7 @@ if __package__ is None or __package__ == '':
     from src.settings_view import SettingsView
     from src.updater import CURRENT_VERSION
 else:
+    from .deck import RecordDeck
     from .engine import Engine, ROOT
     from .library import Library, AUDIO, VIDEO, clock
     from .theme import STYLE, get_stylesheet
@@ -233,6 +235,14 @@ class ClickableSlider(QSlider):
             event.accept()
         else:
             super().mouseReleaseEvent(event)
+
+
+class LibraryTable(QTableWidget):
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        width = self.viewport().width()
+        self.setColumnHidden(1, width < 500)
+        self.setColumnHidden(2, width < 630)
 
 
 class ResponsiveGridView(QListWidget):
@@ -509,21 +519,17 @@ class PlayerWindow(QMainWindow):
         self.outer_layout.setContentsMargins(0, 0, 0, 0)
         self.outer_layout.setSpacing(0)
 
-        self.body_layout = QHBoxLayout()
-        self.body_layout.setSpacing(0)
-        self.outer_layout.addLayout(self.body_layout, 1)
 
-        # Left Sidebar (Windows 11 NavigationView)
+        # The mode strip becomes a vertical drawer during video playback.
         self.sidebar = QFrame(objectName='sidebar')
-        self.sidebar.setFixedWidth(204)
         self.sidebar.setMouseTracking(True)
-        side = QVBoxLayout(self.sidebar)
-        side.setContentsMargins(10, 14, 10, 12)
-        side.setSpacing(3)
+        side = QHBoxLayout(self.sidebar)
+        side.setContentsMargins(0, 0, 0, 0)
+        side.setSpacing(7)
 
-        # Windows 11 App Header & Brand
+        # App header
         brand_row = QHBoxLayout()
-        brand_row.setContentsMargins(4, 2, 4, 8)
+        brand_row.setContentsMargins(0, 0, 0, 0)
         brand_row.setSpacing(9)
 
         accent = self.palette['accent']
@@ -541,12 +547,6 @@ class PlayerWindow(QMainWindow):
         self.brand_title = label('Ocal Media Player', 'brand')
         brand_row.addWidget(self.brand_title)
         brand_row.addStretch()
-        side.addLayout(brand_row)
-
-        side.addSpacing(6)
-        side.addWidget(label('YOUR LIBRARY', 'eyebrow'))
-        side.addSpacing(4)
-
         # Navigation items with vector icons
         self.nav = {}
         self.nav_icons = {
@@ -560,10 +560,10 @@ class PlayerWindow(QMainWindow):
         }
         nav_items = [
             ('All media', 'Home', 'home'),
-            ('Music', 'Music library', 'music'),
-            ('Videos', 'Video library', 'video'),
+            ('Music', 'Music', 'music'),
+            ('Videos', 'Videos', 'video'),
             ('Favorites', 'Favorites', 'heart_fill'),
-            ('Recently played', 'Recently played', 'history'),
+            ('Recently played', 'Recent', 'history'),
             ('Now playing', 'Now playing', 'nowplaying'),
         ]
         for key, display_text, icon_name in nav_items:
@@ -575,13 +575,11 @@ class PlayerWindow(QMainWindow):
 
         self.update_sidebar_visibility()
 
+        self.queue_toggle = button('Queue', self.sync_workspace, 'nav')
+        self.queue_toggle.setCheckable(True)
+        self.queue_toggle.setToolTip('Switch between the record deck and play queue')
+        side.addWidget(self.queue_toggle)
         side.addStretch()
-
-        self.sidebar_divider = QFrame()
-        self.sidebar_divider.setFixedHeight(1)
-        div_bg = 'rgba(0, 0, 0, 0.08)' if self.is_light else 'rgba(255, 255, 255, 0.08)'
-        self.sidebar_divider.setStyleSheet(f'background: {div_bg}; margin: 6px 2px;')
-        side.addWidget(self.sidebar_divider)
 
         self.settings_btn = button('Settings', lambda checked=False: self.navigate('Settings'), 'nav')
         self.settings_btn.setIcon(get_navigation_icon('settings', nav_icon_color, accent))
@@ -597,13 +595,14 @@ class PlayerWindow(QMainWindow):
         self.about_btn.setIcon(get_navigation_icon('info', nav_icon_color, accent))
         side.addWidget(self.about_btn)
 
-        self.body_layout.addWidget(self.sidebar)
+        for action in (self.shortcuts_btn, self.about_btn):
+            action.setText('')
+            action.setFixedWidth(40)
 
         # Main Content Layout
         self.main_layout = QVBoxLayout()
-        self.main_layout.setContentsMargins(28, 16, 16, 14)
-        self.main_layout.setSpacing(12)
-        self.body_layout.addLayout(self.main_layout, 1)
+        self.main_layout.setSpacing(16)
+        self.outer_layout.addLayout(self.main_layout, 1)
 
         # Top CommandBar / Header & Windows 11 Caption Controls
         self.top_bar_widget = QWidget(objectName='top_bar_widget')
@@ -611,20 +610,20 @@ class PlayerWindow(QMainWindow):
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(10)
 
-        self.heading = label('Home', 'heading')
-        top.addWidget(self.heading)
+        top.addLayout(brand_row)
         top.addStretch(1)
 
         self.search = QLineEdit()
-        self.search.setPlaceholderText('Search music, videos, and playlists…')
+        self.search.setPlaceholderText('Search library…')
         self.search.setAccessibleName('Search library')
-        self.search.setFixedWidth(260)
+        self.search.setMinimumWidth(144)
+        self.search.setMaximumWidth(330)
+        self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.refresh)
-        top.addWidget(self.search)
+        top.addWidget(self.search, 3)
 
         self.open_btn = button('Open files', self.open_files, 'primary', 'Open files · Ctrl+O')
         self.open_btn.setIcon(get_icon('open_files', accent_text, 16))
-        top.addWidget(self.open_btn)
 
         self.folder_button = button('Add folder', self.open_folder, '', 'Add media folder to library')
         self.folder_button.setIcon(get_icon('folder', primary_icon, 16))
@@ -638,6 +637,10 @@ class PlayerWindow(QMainWindow):
         self.stream_btn.setIcon(get_icon('stream', primary_icon, 16))
         top.addWidget(self.stream_btn)
 
+        for action in (self.scan_btn, self.stream_btn):
+            action.setText('')
+            action.setFixedSize(38, 38)
+        top.addWidget(self.open_btn)
         top.addSpacing(8)
 
         # Native Windows 11 Caption Controls (Minimize, Maximize, Close)
@@ -662,6 +665,7 @@ class PlayerWindow(QMainWindow):
         top.addWidget(self.caption_container)
 
         self.main_layout.addWidget(self.top_bar_widget)
+        self.main_layout.addWidget(self.sidebar)
 
         # Content Area: Collection Table & Queue Panel
         self.content_layout = QHBoxLayout()
@@ -669,10 +673,13 @@ class PlayerWindow(QMainWindow):
         self.content_layout.setSpacing(16)
         self.main_layout.addLayout(self.content_layout, 1)
 
+        self.home_deck = RecordDeck(accent)
+        self.content_layout.addWidget(self.home_deck, 6)
         self.pages = QStackedWidget()
-        self.content_layout.addWidget(self.pages, 1)
+        self.pages.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
+        self.content_layout.addWidget(self.pages, 5)
 
-        # Page 0: Library page (Full height desktop layout, no web landing hero banner)
+        # Library page
         library_page = QWidget()
         lib = QVBoxLayout(library_page)
         lib.setContentsMargins(0, 0, 0, 0)
@@ -684,11 +691,14 @@ class PlayerWindow(QMainWindow):
         col.setSpacing(12)
 
         collection_top = QHBoxLayout()
-        collection_top.addWidget(label('The collection', 'section'))
-        self.count = label('0 items', 'muted')
+        self.heading = label('Library', 'heading')
+        collection_top.addWidget(self.heading)
+        self.count = label('0 items', 'badge')
         collection_top.addWidget(self.count)
         collection_top.addStretch()
 
+        col.addLayout(collection_top)
+        collection_top = QHBoxLayout()
         self.chips = []
         for kind in ('All', 'Video', 'Music'):
             chip = button(kind, lambda checked=False, k=kind: self.set_filter(k), 'chip')
@@ -697,7 +707,7 @@ class PlayerWindow(QMainWindow):
             self.chips.append(chip)
             collection_top.addWidget(chip)
 
-        collection_top.addSpacing(6)
+        collection_top.addStretch()
 
         # List and Grid View switchers
         self.btn_view_list = button('', lambda: self.set_collection_view('list'), 'view_toggle', 'List view')
@@ -716,7 +726,7 @@ class PlayerWindow(QMainWindow):
         self.collection_stack = QStackedWidget()
 
         # Page 0: List View (Table)
-        self.table = QTableWidget(0, 5)
+        self.table = LibraryTable(0, 5)
         self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.table.setIconSize(QSize(36, 36))
         self.table.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
@@ -739,12 +749,12 @@ class PlayerWindow(QMainWindow):
             h_fav.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        self.table.setColumnWidth(1, 160)
+        self.table.setColumnWidth(1, 134)
         self.table.setColumnWidth(2, 80)
         self.table.setColumnWidth(3, 80)
         self.table.setColumnWidth(4, 52)
         self.table.verticalHeader().hide()
-        self.table.verticalHeader().setDefaultSectionSize(48)
+        self.table.verticalHeader().setDefaultSectionSize(58)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -771,11 +781,11 @@ class PlayerWindow(QMainWindow):
 
         col.addWidget(self.collection_stack, 1)
 
-        self.empty = label('Your next favorite belongs here.\nOpen files, add folders, or click Scan PC to start.', 'muted', True)
+        self.empty = label('Your library is empty.\nDrop media here, open files or add a folder.', 'muted', True)
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        col.addWidget(self.empty)
+        col.addWidget(self.empty, 1)
 
-        self.collection_hint = label('Double-click to play  ·  Right-click for queue, favorites & bookmarks', 'muted')
+        self.collection_hint = label('Double-click to play   ·   Right-click for more options', 'muted')
         col.addWidget(self.collection_hint)
         lib.addWidget(collection, 1)
         self.pages.addWidget(library_page)
@@ -793,28 +803,9 @@ class PlayerWindow(QMainWindow):
         self.video.setMinimumHeight(280)
         playing.addWidget(self.video, 1)
 
-        # Center Music Stage for Audio tracks on Now playing page
-        self.music_stage = QWidget()
-        ms_layout = QVBoxLayout(self.music_stage)
-        ms_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        ms_layout.setContentsMargins(32, 32, 32, 32)
-        ms_layout.setSpacing(14)
-
-        self.music_now_art = QLabel()
-        self.music_now_art.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.music_now_art.setFixedSize(220, 220)
-        ms_layout.addWidget(self.music_now_art, 0, Qt.AlignmentFlag.AlignCenter)
-
-        self.music_now_title = label('No track playing', 'section')
-        self.music_now_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.music_now_title.setStyleSheet('font-size: 22px; font-weight: 700;')
-        ms_layout.addWidget(self.music_now_title)
-
-        self.music_now_artist = label('Select music from library to play', 'muted')
-        self.music_now_artist.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.music_now_artist.setStyleSheet('font-size: 14px;')
-        ms_layout.addWidget(self.music_now_artist)
-
+        self.music_stage = RecordDeck(accent)
+        self.music_now_title = self.music_stage.title
+        self.music_now_artist = self.music_stage.artist
         playing.addWidget(self.music_stage, 1)
         self.music_stage.hide()
 
@@ -865,7 +856,7 @@ class PlayerWindow(QMainWindow):
         q = QVBoxLayout(self.queue_frame)
         q.setContentsMargins(18, 18, 18, 16)
         q.addWidget(label('Play queue', 'section'))
-        self.queue_count = label('Make room for a good session.', 'muted', True)
+        self.queue_count = label('Queue is empty', 'muted', True)
         q.addWidget(self.queue_count)
         q.addSpacing(10)
 
@@ -892,7 +883,7 @@ class PlayerWindow(QMainWindow):
         q.addWidget(self.q_tools)
         self.content_layout.addWidget(self.queue_frame)
 
-        # Bottom Transport Bar (Windows 11 Media Player Playback Bar)
+        # Shared transport card and video overlay
         self.transport = QFrame(objectName='transport')
         self.transport.setMouseTracking(True)
         controls = QVBoxLayout(self.transport)
@@ -941,26 +932,28 @@ class PlayerWindow(QMainWindow):
         track_info.setSpacing(2)
         self.track_title = label('Nothing playing', 'section')
         self.track_title.setMaximumWidth(280)
-        self.track_title.setMinimumWidth(160)
+        self.track_title.setMinimumWidth(110)
+        self.track_title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         track_info.addWidget(self.track_title)
         self.status = label('Ready · VLC 4 engine', 'muted')
         self.status.setMaximumWidth(280)
+        self.status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         track_info.addWidget(self.status)
-        m_info_box.addLayout(track_info)
+        m_info_box.addLayout(track_info, 1)
 
         self.favorite_btn = button('', self.toggle_current_favorite, 'transport_round', 'Toggle favorite')
         self.favorite_btn.setFixedSize(32, 32)
         m_info_box.addWidget(self.favorite_btn)
-        left_box.addWidget(self.music_track_info)
+        self.music_track_info.setMaximumWidth(374)
+        left_box.addWidget(self.music_track_info, 1)
 
         # Video mode clean time display (e.g. 0:03 / 2:24)
         self.video_time_label = label('0:00 / 0:00', 'section')
-        self.video_time_label.setStyleSheet('color: #ffffff; font-size: 13px; font-weight: 600; padding-left: 6px;')
+        self.video_time_label.setStyleSheet('color: #ffffff; font-size: 14px; font-weight: 700; padding-left: 4px;')
         self.video_time_label.hide()
         left_box.addWidget(self.video_time_label)
-        left_box.addStretch(1)
 
-        lower.addWidget(self.left_zone_widget, 0, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        lower.addWidget(self.left_zone_widget, 0, 0, Qt.AlignmentFlag.AlignVCenter)
 
         # Center Zone: Symmetrical Windows 11 Playback Controls (Perfect Center Alignment)
         transport_icon = '#333333' if self.is_light else '#d0d0d0'
@@ -1042,29 +1035,31 @@ class PlayerWindow(QMainWindow):
         self.t_sub_btn.setFixedSize(32, 32)
         self.t_sub_btn.setIcon(get_icon('subtitles', transport_icon, 16))
         self.t_sub_btn.hide()
-        right_box.addWidget(self.t_sub_btn)
+        left_box.addWidget(self.t_sub_btn)
 
         self.t_snap_btn = button('', self.snapshot, 'transport_round', 'Take video screenshot')
         self.t_snap_btn.setFixedSize(32, 32)
         self.t_snap_btn.setIcon(get_icon('camera', transport_icon, 16))
         self.t_snap_btn.hide()
-        right_box.addWidget(self.t_snap_btn)
+        left_box.addWidget(self.t_snap_btn)
 
         self.t_bm_btn = button('', self.add_bookmark, 'transport_round', 'Bookmark this moment · B')
         self.t_bm_btn.setFixedSize(32, 32)
         self.t_bm_btn.setIcon(get_icon('bookmark', transport_icon, 16))
         self.t_bm_btn.hide()
-        right_box.addWidget(self.t_bm_btn)
+        left_box.addWidget(self.t_bm_btn)
+
+        left_box.addStretch()
 
         self.fs_btn = button('', self.fullscreen, 'transport_round', 'Toggle full screen · F11')
         self.fs_btn.setFixedSize(32, 32)
         self.fs_btn.setIcon(get_icon('fullscreen', transport_icon, 18))
-        right_box.addWidget(self.fs_btn)
 
         self.more_btn = button('', self.tools_menu, 'transport_round', 'More options')
         self.more_btn.setFixedSize(32, 32)
         self.more_btn.setIcon(get_icon('more', transport_icon, 18))
         right_box.addWidget(self.more_btn)
+        right_box.addWidget(self.fs_btn)
 
         lower.addWidget(self.right_zone_widget, 0, 2, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
@@ -1073,7 +1068,8 @@ class PlayerWindow(QMainWindow):
         lower.setColumnStretch(2, 1)
 
         controls.addLayout(lower)
-        self.outer_layout.addWidget(self.transport)
+        self.main_layout.addWidget(self.transport)
+        self.main_layout.setContentsMargins(24, 18, 24, 18)
 
         # Video Watch & Fullscreen Overlays
         self.left_drawer = QFrame(self, objectName='left_drawer')
@@ -1098,42 +1094,26 @@ class PlayerWindow(QMainWindow):
         self.video_top_bar.setAttribute(Qt.WidgetAttribute.WA_NativeWindow)
         self.video_top_bar.setMouseTracking(True)
         top_bar_box = QHBoxLayout(self.video_top_bar)
-        top_bar_box.setContentsMargins(16, 8, 16, 8)
+        top_bar_box.setContentsMargins(12, 8, 12, 8)
         top_bar_box.setSpacing(12)
 
-        primary_icon = '#1b1b1b' if self.is_light else '#ffffff'
-        cap_color = '#333333' if self.is_light else '#cccccc'
-        overlay_title_color = '#111111' if self.is_light else '#ffffff'
-
-        self.back_btn = button('Back to library', self.exit_video_to_library, 'chip', 'Back to media collection · Esc')
-        self.back_btn.setIcon(get_icon('arrow_left', primary_icon, 14))
+        cap_color = '#ffffff'
+        self.back_btn = button('Library', self.exit_video_to_library, 'chip', 'Back to media collection')
+        self.back_btn.setIcon(get_icon('arrow_left', '#ffffff', 22))
         top_bar_box.addWidget(self.back_btn)
 
-        self.video_overlay_title = label('Ocal Media Player', 'section')
-        self.video_overlay_title.setStyleSheet(f'font-weight: 600; font-size: 13px; color: {overlay_title_color};')
-        top_bar_box.addWidget(self.video_overlay_title)
+        self.video_overlay_title = label('', 'videoTitle')
+        self.video_overlay_title.setTextFormat(Qt.TextFormat.PlainText)
+        self.video_overlay_title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        top_bar_box.addWidget(self.video_overlay_title, 1)
 
-        top_bar_box.addStretch(1)
-
-        self.v_sub = button('Subtitles', self.load_subtitles, 'chip', 'Load external subtitles (.srt, .vtt)')
-        self.v_sub.setIcon(get_icon('subtitles', cap_color, 14))
-        top_bar_box.addWidget(self.v_sub)
-
-        self.v_snap = button('Snapshot', self.snapshot, 'chip', 'Take video screenshot')
-        self.v_snap.setIcon(get_icon('camera', cap_color, 14))
-        top_bar_box.addWidget(self.v_snap)
-
-        self.v_bm = button('Bookmark', self.add_bookmark, 'chip', 'Bookmark this moment')
-        self.v_bm.setIcon(get_icon('bookmark', cap_color, 14))
-        top_bar_box.addWidget(self.v_bm)
-
-        self.v_aspect_btn = button('Aspect: Auto', self.show_aspect_menu, 'chip', 'Change video aspect ratio')
-        self.v_aspect_btn.setIcon(get_icon('aspect_ratio', cap_color, 14))
+        aspect = self.library.settings.get('video_aspect', 'Auto')
+        self.v_aspect_btn = button(f'Aspect: {aspect}', self.show_aspect_menu, 'chip', 'Change video aspect ratio')
+        self.v_aspect_btn.setIcon(get_icon('aspect_ratio', '#ffffff', 22))
         top_bar_box.addWidget(self.v_aspect_btn)
-
-        self.v_fs_btn = button('', self.fullscreen, 'caption_btn', 'Toggle full screen · F11')
-        self.v_fs_btn.setIcon(get_icon('fullscreen', cap_color, 14))
-        top_bar_box.addWidget(self.v_fs_btn)
+        self.video_queue = button('Queue', self.toggle_video_queue, 'chip', 'Show play queue')
+        self.video_queue.setIcon(get_icon('view_list', '#ffffff', 22))
+        top_bar_box.addWidget(self.video_queue)
 
         self.v_min_btn = button('', self.showMinimized, 'caption_btn', 'Minimize')
         self.v_min_btn.setIcon(get_icon('cap_min', cap_color, 12))
@@ -1200,6 +1180,8 @@ class PlayerWindow(QMainWindow):
             if not show_recent:
                 self.navigate('All media')
                 return
+        if title == "All media":
+            self.queue_toggle.setChecked(False)
         self.view = title
         self.filter_kind = 'All'
         if title == 'Now playing':
@@ -1215,8 +1197,26 @@ class PlayerWindow(QMainWindow):
         else:
             self.exit_video_watch_mode()
             self.pages.setCurrentIndex(0)
-        self.heading.setText('Home' if title == 'All media' else title)
+        self.heading.setText('Library' if title == 'All media' else title)
         self.refresh()
+
+    def sync_decks(self):
+        cover = None
+        if self.current:
+            cover = get_media_artwork(self.current['path'], self.current['kind'], 220, 12,
+                                      is_light=self.is_light, accent=self.palette['accent'])
+        for deck in (self.home_deck, self.music_stage):
+            deck.accent = QColor(self.palette['accent'])
+            deck.set_track(self.current, cover)
+
+    def sync_workspace(self):
+        if self.is_video_mode:
+            return
+        home = self.view == 'All media' and not self.queue_toggle.isChecked()
+        self.home_deck.setVisible(home)
+        self.queue_frame.setVisible(not home and self.view != 'Settings')
+        self.queue_toggle.setVisible(self.view == 'All media')
+        self.nav['All media'].setChecked(home)
 
     def update_music_stage(self):
         if not hasattr(self, 'music_stage'):
@@ -1225,10 +1225,7 @@ class PlayerWindow(QMainWindow):
             self.video.hide()
             self.video_info_container.hide()
             self.music_stage.show()
-            art = get_media_artwork(self.current['path'], 'Music', 220, 12, is_light=self.is_light, accent=self.palette['accent'])
-            self.music_now_art.setPixmap(art)
-            self.music_now_title.setText(self.current.get('title', 'Unknown Track'))
-            self.music_now_artist.setText(self.current.get('artist') or self.current.get('album') or 'Unknown Artist')
+            self.sync_decks()
         else:
             self.music_stage.hide()
             self.video.show()
@@ -1240,7 +1237,11 @@ class PlayerWindow(QMainWindow):
         self.is_video_mode = True
 
         # Move sidebar to left drawer
-        self.body_layout.removeWidget(self.sidebar)
+        self.home_deck.hide()
+        self.queue_toggle.hide()
+        self.main_layout.removeWidget(self.sidebar)
+        self.sidebar.layout().setDirection(QHBoxLayout.Direction.TopToBottom)
+        self.sidebar.layout().setContentsMargins(12, 18, 12, 18)
         self.sidebar.setParent(self.left_drawer)
         self.left_drawer_layout.addWidget(self.sidebar)
         self.sidebar.show()
@@ -1252,11 +1253,10 @@ class PlayerWindow(QMainWindow):
         self.queue_frame.show()
 
         # Move transport to floating overlay on self
-        self.outer_layout.removeWidget(self.transport)
+        self.main_layout.removeWidget(self.transport)
         self.transport.setParent(self)
         self.transport.setProperty('floating', True)
-        self.transport.style().unpolish(self.transport)
-        self.transport.style().polish(self.transport)
+        self.refresh_transport_style()
 
         # Switch transport controls to video mode: hide audio-only widgets, show video tools
         if hasattr(self, 'music_track_info'):
@@ -1287,7 +1287,8 @@ class PlayerWindow(QMainWindow):
         self.main_layout.setContentsMargins(0, 0, 0, 0)
 
         # Sync titles & show overlay elements
-        self.video_overlay_title.setText(self.current['title'] if self.current else 'Ocal Media Player')
+        self.video_overlay_title.setToolTip(self.current['title'] if self.current else 'Ocal Media Player')
+        self.style_video_controls()
         self.left_drawer_open = False
         self.right_drawer_open = False
         self.reposition_video_overlays()
@@ -1298,8 +1299,11 @@ class PlayerWindow(QMainWindow):
     def exit_video_watch_mode(self):
         if not self.is_video_mode:
             return
+        if self.isFullScreen():
+            self.fullscreen()
         self.is_video_mode = False
         self.overlay_idle_timer.stop()
+        self.transport.clearMask()
         self.unsetCursor()
 
         # Hide overlays
@@ -1312,7 +1316,9 @@ class PlayerWindow(QMainWindow):
         # Restore sidebar to docked layout
         self.left_drawer_layout.removeWidget(self.sidebar)
         self.sidebar.setParent(self.canvas)
-        self.body_layout.insertWidget(0, self.sidebar)
+        self.sidebar.layout().setDirection(QHBoxLayout.Direction.LeftToRight)
+        self.sidebar.layout().setContentsMargins(0, 0, 0, 0)
+        self.main_layout.insertWidget(1, self.sidebar)
         self.sidebar.show()
 
         # Restore queue to docked layout
@@ -1344,19 +1350,18 @@ class PlayerWindow(QMainWindow):
         # Restore transport to docked bottom
         self.transport.setParent(self.canvas)
         self.transport.setProperty('floating', False)
-        self.transport.style().unpolish(self.transport)
-        self.transport.style().polish(self.transport)
-        self.outer_layout.addWidget(self.transport)
+        self.refresh_transport_style()
+        self.update_theme_elements()
+        self.main_layout.addWidget(self.transport)
+        self.main_layout.setContentsMargins(24, 18, 24, 18)
         self.transport.show()
 
         # Restore docked top bar & layout margins
         self.top_bar_widget.show()
         self.video_info_container.show()
-        self.main_layout.setContentsMargins(28, 16, 16, 14)
+        self.sync_workspace()
 
     def exit_video_to_library(self):
-        if self.isFullScreen():
-            self.showNormal()
         target = 'Videos' if (self.current and self.current.get('kind') == 'Video') else 'All media'
         self.navigate(target)
 
@@ -1378,6 +1383,12 @@ class PlayerWindow(QMainWindow):
             self.left_anim.setEndValue(QRect(-230, 0, 230, self.height()))
             self.left_anim.start()
 
+    def toggle_video_queue(self):
+        if self.right_drawer_open:
+            self.close_right_drawer()
+        else:
+            self.open_right_drawer()
+
     def open_right_drawer(self):
         if not self.right_drawer_open:
             self.right_drawer_open = True
@@ -1396,15 +1407,45 @@ class PlayerWindow(QMainWindow):
             self.right_anim.setEndValue(QRect(self.width(), 0, 270, self.height()))
             self.right_anim.start()
 
+    def refresh_transport_style(self):
+        # Qt caches descendant selectors when the shared transport changes parents.
+        for widget in [self.transport, *self.transport.findChildren(QWidget)]:
+            widget.style().unpolish(widget)
+            widget.style().polish(widget)
+
+    def style_video_controls(self):
+        for control in (self.v_min_btn, self.v_max_btn, self.v_close_btn):
+            control.setVisible(not self.isFullScreen())
+        for control, glyph in (
+            (self.prev_btn, 'prev'), (self.next_btn, 'next'),
+            (self.back10_btn, 'back10'), (self.fwd10_btn, 'fwd10'),
+            (self.t_sub_btn, 'subtitles'), (self.t_snap_btn, 'camera'),
+            (self.t_bm_btn, 'bookmark'), (self.more_btn, 'more'),
+            (self.mute, 'volume' if self.volume.value() else 'mute'),
+            (self.fs_btn, 'cap_restore' if self.isFullScreen() else 'fullscreen'),
+        ):
+            control.setIcon(get_icon(glyph, '#ffffff', 26))
+
+    def update_video_title(self):
+        title = self.video_overlay_title
+        title.setText(title.fontMetrics().elidedText(
+            title.toolTip(), Qt.TextElideMode.ElideMiddle, max(0, title.width())))
+
     def reposition_video_overlays(self):
-        w = self.width()
-        h = self.height()
-
-        top_h = 52
-        self.video_top_bar.setGeometry(0, 0, w, top_h)
-
-        trans_h = 98
-        self.transport.setGeometry(0, h - trans_h, w, trans_h)
+        w, h = self.width(), self.height()
+        inset = min(36, max(16, w // 60))
+        width = min(w - 2 * inset, 1360)
+        for panel, y, height, radius in (
+            (self.video_top_bar, inset, 58, 29),
+            (self.transport, h - inset - 110, 110, 26),
+        ):
+            panel.setGeometry((w - width) // 2, y, width, height)
+            # Native child windows need a real cutout over the VLC video surface.
+            outline = QPainterPath()
+            outline.addRoundedRect(QRectF(panel.rect()), radius, radius)
+            panel.setMask(QRegion(outline.toFillPolygon().toPolygon()))
+        self.video_top_bar.layout().activate()
+        self.update_video_title()
 
         drawer_w = 230
         left_x = 0 if self.left_drawer_open else -drawer_w
@@ -1442,7 +1483,9 @@ class PlayerWindow(QMainWindow):
         if not self.is_video_mode:
             return
         if self.engine and self.engine.state == 2:  # Playing
-            if self.left_drawer_open or self.right_drawer_open:
+            if (self.left_drawer_open or self.right_drawer_open or self.seek.isSliderDown()
+                    or self.volume.isSliderDown() or QApplication.activePopupWidget()):
+                self.overlay_idle_timer.start(1000)
                 return
             pos = self.mapFromGlobal(QCursor.pos())
             if self.transport.geometry().contains(pos) or self.video_top_bar.geometry().contains(pos):
@@ -1464,19 +1507,17 @@ class PlayerWindow(QMainWindow):
 
         self.wake_overlay_controls()
 
-        # Edge hover detection:
-        # Sharp Left edge: x <= 20
-        if x <= 20 and 0 <= y <= h:
+        # Keep the controls and window corners clear of drawer triggers.
+        if 0 <= x <= 6 and 90 <= y <= h - 150:
             self.open_left_drawer()
         elif self.left_drawer_open:
             if x > self.left_drawer.width() + 30:
                 self.close_left_drawer()
 
-        # Sharp Right edge: x >= w - 20
-        if x >= w - 20 and 0 <= y <= h:
+        if w - 6 <= x <= w and 90 <= y <= h - 150:
             self.open_right_drawer()
         elif self.right_drawer_open:
-            if x < w - self.right_drawer.width() - 30:
+            if x < w - self.right_drawer.width() - 30 and not self.video_top_bar.geometry().contains(pos):
                 self.close_right_drawer()
 
     def set_filter(self, kind):
@@ -1503,8 +1544,9 @@ class PlayerWindow(QMainWindow):
     def refresh(self, force_rebuild=False):
         for title, b in self.nav.items():
             b.setChecked(title == self.view)
+        self.sync_workspace()
         is_settings = (self.view == 'Settings')
-        self.search.setVisible(not is_settings)
+        self.search.setVisible(self.pages.currentIndex() == 0)
         self.open_btn.setVisible(not is_settings)
         self.folder_button.setVisible(not is_settings)
         self.scan_btn.setVisible(not is_settings)
@@ -1540,7 +1582,7 @@ class PlayerWindow(QMainWindow):
             # 0: Title column with real artwork thumbnail
             title_cell = QTableWidgetItem(title)
             title_cell.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-            title_cell.setToolTip(entry['path'])
+            title_cell.setToolTip('\n'.join(filter(None, [entry['title'], entry.get('artist'), entry['path']])))
             art_thumb = get_media_artwork(entry['path'], kind, 36, 4, is_light=self.is_light, accent=self.palette['accent'])
             title_cell.setIcon(QIcon(art_thumb))
             if is_playing:
@@ -1617,8 +1659,10 @@ class PlayerWindow(QMainWindow):
         else:
             self.count.setText(f'{len(items)} items')
 
+        self.collection_stack.setVisible(bool(items))
+        self.collection_hint.setVisible(bool(items))
         self.empty.setVisible(not items)
-        self.empty.setText('No matching media. Try another search or filter.' if self.library.items else 'Your next favorite belongs here.\nOpen files, add folders, or click Scan PC to start.')
+        self.empty.setText('No matching media. Try another search or filter.' if self.library.items else 'Your library is empty.\nDrop media here, open files or add a folder.')
         self.update_active_selection()
         self.update_favorite_button()
 
@@ -1711,6 +1755,7 @@ class PlayerWindow(QMainWindow):
             self.status.setText(str(exc))
             return
         self.current = entry
+        self.sync_decks()
         self.has_played = False
         self._current_video_size_checked = False
         self._video_dimensions = (0, 0)
@@ -1728,8 +1773,8 @@ class PlayerWindow(QMainWindow):
         self.update_favorite_button()
         self.playing_title.setText(entry['title'])
         if hasattr(self, 'video_overlay_title'):
-            self.video_overlay_title.setText(entry['title'])
             self.video_overlay_title.setToolTip(entry['title'])
+            self.update_video_title()
         self.status.setText('Opening ' + entry['title'])
         self.engine.volume(self.volume.value())
         if entry['kind'] in {'Video', 'Stream'}:
@@ -1786,6 +1831,8 @@ class PlayerWindow(QMainWindow):
             self.play_item(self.current)
         else:
             self.engine.pause(self.engine.state == 2)
+            if self.is_video_mode:
+                self.wake_overlay_controls()
 
     def advance(self, step=1):
         if not self.queue:
@@ -1961,7 +2008,9 @@ class PlayerWindow(QMainWindow):
             self.engine.volume(value)
         self.library.settings['volume'] = value
         transport_icon = '#333333' if getattr(self, 'is_light', False) else '#d0d0d0'
-        self.mute.setIcon(get_icon('mute' if value == 0 else 'volume', transport_icon, 18))
+        if self.is_video_mode:
+            transport_icon = '#ffffff'
+        self.mute.setIcon(get_icon('mute' if value == 0 else 'volume', transport_icon, 26 if self.is_video_mode else 18))
 
     def toggle_mute(self):
         if self.volume.value():
@@ -2064,6 +2113,11 @@ class PlayerWindow(QMainWindow):
             return
         state = self.engine.state
         length, position = self.engine.length, self.engine.time
+        if self.is_video_mode:
+            if state == 2 and self.transport.isVisible() and not self.overlay_idle_timer.isActive():
+                self.overlay_idle_timer.start()
+            elif state in (3, 4, 6) and self.transport.isHidden():
+                self.wake_overlay_controls()
         if state == 2:
             if not self.has_played:
                 self.has_played = True
@@ -2095,6 +2149,12 @@ class PlayerWindow(QMainWindow):
         
         # WinUI 3 Play/Pause icon (no emojis or text glyphs)
         self.play_button.setIcon(get_icon('pause' if state == 2 else 'play', self.palette['text'], 20))
+        for deck in (self.home_deck, self.music_stage):
+            if deck.isVisible():
+                progress = position / length if length > 0 else 0
+                if progress != deck.progress:
+                    deck.progress = progress
+                    deck.update(0, deck.height() - 56, deck.width(), 56)
         self.elapsed.setText(clock(position))
         self.duration.setText(clock(length))
         if hasattr(self, 'video_time_label'):
@@ -2116,28 +2176,21 @@ class PlayerWindow(QMainWindow):
             self.last_save = time.monotonic()
 
     def fullscreen(self):
-        cap_color = '#333333' if getattr(self, 'is_light', False) else '#cccccc'
         if self.isFullScreen():
-            self.showNormal()
-            if hasattr(self, 'caption_container'):
-                self.caption_container.show()
-            if hasattr(self, 'v_min_btn'):
-                self.v_min_btn.show()
-                self.v_max_btn.show()
-                self.v_fs_btn.setIcon(get_icon('fullscreen', cap_color, 14))
-                self.v_fs_btn.setToolTip('Toggle full screen · F11')
+            if getattr(self, '_restore_maximized', False):
+                self.showMaximized()
+            else:
+                self.showNormal()
         else:
             if not self.is_video_mode and self.current and self.current.get('kind') in {'Video', 'Stream'}:
-                self.enter_video_watch_mode()
+                self.navigate('Now playing')
+            self._restore_maximized = self.isMaximized()
             self.showFullScreen()
-            if hasattr(self, 'caption_container'):
-                self.caption_container.hide()
-            if hasattr(self, 'v_min_btn'):
-                self.v_min_btn.hide()
-                self.v_max_btn.hide()
-                self.v_fs_btn.setIcon(get_icon('cap_restore', cap_color, 14))
-                self.v_fs_btn.setToolTip('Exit full screen · F11')
+        self.caption_container.setVisible(not self.isFullScreen())
+        self.fs_btn.setToolTip('Exit full screen · Esc' if self.isFullScreen() else 'Full screen · F11')
+        self.fs_btn.setAccessibleName(self.fs_btn.toolTip())
         if self.is_video_mode:
+            self.style_video_controls()
             self.reposition_video_overlays()
             self.wake_overlay_controls()
         apply_win11_frameless_attributes(self, getattr(self, 'is_light', False))
@@ -2158,7 +2211,7 @@ class PlayerWindow(QMainWindow):
             self.max_btn.setToolTip('Restore' if is_max else 'Maximize')
         if hasattr(self, 'v_max_btn'):
             is_max = self.isMaximized()
-            self.v_max_btn.setIcon(get_icon('cap_restore' if is_max else 'cap_max', cap_color, 12))
+            self.v_max_btn.setIcon(get_icon('cap_restore' if is_max else 'cap_max', '#ffffff', 16))
             self.v_max_btn.setToolTip('Restore' if is_max else 'Maximize')
 
     def check_system_theme(self, force=False):
@@ -2209,9 +2262,7 @@ class PlayerWindow(QMainWindow):
         if self.current:
             art = get_media_artwork(self.current['path'], self.current.get('kind', 'Music'), 42, 6, is_light=self.is_light, accent=self.palette['accent'])
             self.media_thumb.set_media(self.current.get('kind', ''), art, path=self.current.get('path'))
-            if hasattr(self, 'music_now_art'):
-                art_stage = get_media_artwork(self.current['path'], 'Music', 220, 12, is_light=self.is_light, accent=self.palette['accent'])
-                self.music_now_art.setPixmap(art_stage)
+        self.sync_decks()
 
         # Update settings view if present
         if hasattr(self, 'settings_view'):
@@ -2342,9 +2393,6 @@ class PlayerWindow(QMainWindow):
             self.shortcuts_btn.setIcon(get_navigation_icon('keyboard', nav_icon, accent))
         if hasattr(self, 'about_btn'):
             self.about_btn.setIcon(get_navigation_icon('info', nav_icon, accent))
-        if hasattr(self, 'sidebar_divider'):
-            div_bg = 'rgba(0, 0, 0, 0.08)' if is_light else 'rgba(255, 255, 255, 0.08)'
-            self.sidebar_divider.setStyleSheet(f'background: {div_bg}; margin: 6px 2px;')
 
         # 3. Top Header Bar
         if hasattr(self, 'open_btn'):
@@ -2414,26 +2462,8 @@ class PlayerWindow(QMainWindow):
             self.media_thumb.set_theme(is_light, accent)
         self.update_favorite_button()
 
-        # 7. Video Overlay Controls
-        if hasattr(self, 'video_overlay_title'):
-            self.video_overlay_title.setStyleSheet(f"font-weight: 600; font-size: 13px; color: {'#111111' if is_light else '#ffffff'};")
-        if hasattr(self, 'back_btn'):
-            self.back_btn.setIcon(get_icon('arrow_left', primary_icon, 14))
-        if hasattr(self, 'v_sub'):
-            self.v_sub.setIcon(get_icon('subtitles', cap_color, 14))
-        if hasattr(self, 'v_snap'):
-            self.v_snap.setIcon(get_icon('camera', cap_color, 14))
-        if hasattr(self, 'v_bm'):
-            self.v_bm.setIcon(get_icon('bookmark', cap_color, 14))
-        if hasattr(self, 'v_aspect_btn'):
-            self.v_aspect_btn.setIcon(get_icon('aspect_ratio', cap_color, 14))
-        if hasattr(self, 'v_fs_btn'):
-            is_fullscreen = self.isFullScreen()
-            self.v_fs_btn.setIcon(get_icon('cap_restore' if is_fullscreen else 'fullscreen', cap_color, 14))
-        if hasattr(self, 'v_min_btn'):
-            self.v_min_btn.setIcon(get_icon('cap_min', cap_color, 12))
-        if hasattr(self, 'v_close_btn'):
-            self.v_close_btn.setIcon(get_icon('cap_close', cap_color, 12))
+        if self.is_video_mode:
+            self.style_video_controls()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -2455,7 +2485,9 @@ class PlayerWindow(QMainWindow):
         try:
             if getattr(self, 'is_video_mode', False):
                 etype = event.type()
-                if etype == QEvent.Type.MouseMove:
+                if etype == QEvent.Type.Resize and obj is self.video_overlay_title:
+                    self.update_video_title()
+                elif etype == QEvent.Type.MouseMove:
                     self.handle_video_mouse_move(event)
                 elif etype == QEvent.Type.MouseButtonDblClick:
                     if obj is self.video or (isinstance(obj, QWidget) and self.video.isAncestorOf(obj)):

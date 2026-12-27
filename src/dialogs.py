@@ -24,9 +24,13 @@ class FluentBadge(QWidget):
         self.size_px = size
         self.setFixedSize(size, size)
         if is_light is None:
-            is_light = is_windows_light_theme()
+            is_light = getattr(parent, 'is_light', None)
+            if is_light is None:
+                is_light = is_windows_light_theme()
         self.is_light = is_light
-        self.palette_data = get_windows_accent_palette(is_light)
+        self.palette_data = getattr(parent, 'palette', None)
+        if not isinstance(self.palette_data, dict):
+            self.palette_data = get_windows_accent_palette(is_light)
 
     def paintEvent(self, event):
         p = QPainter(self)
@@ -63,12 +67,16 @@ class FluentDialog(QDialog):
         self.setWindowFlags(self.windowFlags() & ~Qt.WindowContextHelpButtonHint)
         self.setMinimumWidth(480)
         if is_light is None:
-            is_light = is_windows_light_theme()
+            is_light = getattr(parent, 'is_light', None)
+            if is_light is None:
+                is_light = is_windows_light_theme()
         self.is_light = is_light
-        self.palette_data = get_windows_accent_palette(is_light)
+        self.palette_data = getattr(parent, 'palette', None)
+        if not isinstance(self.palette_data, dict):
+            self.palette_data = get_windows_accent_palette(is_light)
 
         if is_light:
-            bg = '#f3f3f3'
+            bg = '#ededf0'
             text_title = '#111111'
             text_body = '#2b2b2b'
             text_muted = '#616161'
@@ -84,7 +92,7 @@ class FluentDialog(QDialog):
             input_color = '#111111'
             input_focus = '#ffffff'
         else:
-            bg = '#242424'
+            bg = '#222226'
             text_title = '#ffffff'
             text_body = '#cccccc'
             text_muted = '#909090'
@@ -107,7 +115,7 @@ class FluentDialog(QDialog):
                 color: {text_title};
             }}
             QLabel#dialogTitle {{
-                font-size: 17px;
+                font-size: 21px;
                 font-weight: 600;
                 color: {text_title};
                 letter-spacing: -0.3px;
@@ -140,7 +148,7 @@ class FluentDialog(QDialog):
                 background: {self.palette_data['accent']};
                 color: {self.palette_data['text']};
                 border: 1px solid {self.palette_data['accent']};
-                border-radius: 6px;
+                border-radius: 16px;
                 padding: 7px 24px;
                 font-weight: 600;
                 font-size: 12px;
@@ -158,7 +166,7 @@ class FluentDialog(QDialog):
                 background: {sec_btn_bg};
                 color: {sec_btn_color};
                 border: {sec_btn_border};
-                border-radius: 6px;
+                border-radius: 16px;
                 padding: 7px 20px;
                 font-weight: 500;
                 font-size: 12px;
@@ -182,7 +190,7 @@ class FluentDialog(QDialog):
             QLineEdit#dialogInput {{
                 background: {input_bg};
                 border: {input_border};
-                border-radius: 6px;
+                border-radius: 16px;
                 padding: 8px 12px;
                 color: {input_color};
                 font-size: 12px;

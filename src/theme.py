@@ -1,9 +1,9 @@
-"""Windows 11 Fluent Design stylesheet for Ocal Media Player with Light & Dark mode support."""
+"""Ocal Music Design stylesheet for Ocal Media Player with Light & Dark mode support."""
 from .win11 import get_windows_accent_palette, is_windows_light_theme
 
 
 def get_stylesheet(palette=None, is_light=None, custom_accent_hex=None):
-    """Generate dynamic Windows 11 Fluent stylesheet matching OS theme mode & accent palette."""
+    """Generate dynamic Ocal Music stylesheet matching OS theme mode & accent palette."""
     if is_light is None:
         is_light = is_windows_light_theme()
 
@@ -18,9 +18,9 @@ def get_stylesheet(palette=None, is_light=None, custom_accent_hex=None):
     r, g, b = palette.get('rgb', (0, 120, 212) if is_light else (96, 205, 255))
 
     if is_light:
-        # Windows 11 Fluent Light Mode Palette
-        bg_main = '#f3f3f3'
-        bg_sidebar = '#f3f3f3'
+        # Ocal Music Light Mode Palette
+        bg_main = '#ededf0'
+        bg_sidebar = '#ededf0'
         bg_card = '#ffffff'
         bg_queue = '#ffffff'
         bg_transport = '#ffffff'
@@ -32,12 +32,11 @@ def get_stylesheet(palette=None, is_light=None, custom_accent_hex=None):
         border_card = '1px solid rgba(0, 0, 0, 0.08)'
         border_transport = '1px solid rgba(0, 0, 0, 0.08)'
         border_transport_floating = '1px solid rgba(0, 0, 0, 0.14)'
-        border_video_top = '1px solid rgba(0, 0, 0, 0.08)'
 
         text_primary = '#1b1b1b'
         text_strong = '#111111'
         text_secondary = '#444444'
-        text_muted = '#616161'
+        text_muted = '#555860'
         text_disabled = '#9e9e9e'
 
         btn_bg = 'rgba(0, 0, 0, 0.03)'
@@ -106,17 +105,16 @@ def get_stylesheet(palette=None, is_light=None, custom_accent_hex=None):
         caption_btn_hover = 'rgba(0, 0, 0, 0.06)'
         caption_btn_pressed = 'rgba(0, 0, 0, 0.03)'
 
-        dialog_bg = '#f3f3f3'
+        dialog_bg = '#ededf0'
         dialog_text = '#1b1b1b'
 
-        video_top_bar_bg = 'qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(243, 243, 243, 0.96), stop:1 rgba(243, 243, 243, 0.40))'
     else:
-        # Windows 11 Fluent Dark Mode Palette
-        bg_main = '#202020'
+        # Ocal Music Dark Mode Palette
+        bg_main = '#18181b'
         bg_sidebar = '#181818'
-        bg_card = '#272727'
-        bg_queue = '#272727'
-        bg_transport = '#212121'
+        bg_card = '#222226'
+        bg_queue = '#222226'
+        bg_transport = '#222226'
         bg_transport_floating = 'rgba(24, 24, 24, 0.94)'
         bg_drawer = 'rgba(24, 24, 24, 0.96)'
 
@@ -125,12 +123,11 @@ def get_stylesheet(palette=None, is_light=None, custom_accent_hex=None):
         border_card = '1px solid rgba(255, 255, 255, 0.08)'
         border_transport = '1px solid rgba(255, 255, 255, 0.08)'
         border_transport_floating = '1px solid rgba(255, 255, 255, 0.14)'
-        border_video_top = '1px solid rgba(255, 255, 255, 0.08)'
 
-        text_primary = '#f3f3f3'
+        text_primary = '#f4f4f5'
         text_strong = '#ffffff'
         text_secondary = '#cccccc'
-        text_muted = '#9d9d9d'
+        text_muted = '#b3b8c4'
         text_disabled = '#555555'
 
         btn_bg = 'rgba(255, 255, 255, 0.06)'
@@ -164,7 +161,7 @@ def get_stylesheet(palette=None, is_light=None, custom_accent_hex=None):
         table_border = '1px solid rgba(255, 255, 255, 0.04)'
         table_hover = 'rgba(255, 255, 255, 0.04)'
         table_selected = f'rgba({r}, {g}, {b}, 0.14)'
-        table_header_bg = '#272727'
+        table_header_bg = '#222226'
         table_header_color = '#8d8d8d'
         table_header_border = '1px solid rgba(255, 255, 255, 0.08)'
 
@@ -172,20 +169,20 @@ def get_stylesheet(palette=None, is_light=None, custom_accent_hex=None):
         list_item_hover = 'rgba(255, 255, 255, 0.05)'
         list_item_selected = f'rgba({r}, {g}, {b}, 0.16)'
 
-        grid_bg = '#272727'
+        grid_bg = '#222226'
         grid_border = '1px solid rgba(255, 255, 255, 0.07)'
         grid_hover = 'rgba(255, 255, 255, 0.08)'
         grid_hover_border = 'rgba(255, 255, 255, 0.16)'
         grid_selected = f'rgba({r}, {g}, {b}, 0.18)'
-        grid_text = '#f3f3f3'
+        grid_text = '#ededf0'
 
         slider_groove = 'rgba(255, 255, 255, 0.20)'
-        slider_border = '#212121'
+        slider_border = '#222226'
 
         scrollbar_handle = 'rgba(255, 255, 255, 0.20)'
         scrollbar_hover = 'rgba(255, 255, 255, 0.35)'
 
-        menu_bg = '#272727'
+        menu_bg = '#222226'
         menu_border = '1px solid rgba(255, 255, 255, 0.12)'
         menu_text = '#ffffff'
         menu_item_hover = 'rgba(255, 255, 255, 0.08)'
@@ -202,20 +199,19 @@ def get_stylesheet(palette=None, is_light=None, custom_accent_hex=None):
         dialog_bg = '#242424'
         dialog_text = '#ffffff'
 
-        video_top_bar_bg = 'qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(16, 16, 16, 0.95), stop:1 rgba(16, 16, 16, 0.40))'
 
     return f"""
 QWidget {{
     color: {text_primary};
-    font-family: "Segoe UI Variable Text", "Segoe UI", "Plus Jakarta Sans", -apple-system, sans-serif;
+    font-family: "Plus Jakarta Sans", "Segoe UI Variable Text", "Segoe UI", -apple-system, sans-serif;
     font-size: 12px;
 }}
 QMainWindow, QWidget#canvas {{
     background: {bg_main};
 }}
 QFrame#sidebar {{
-    background: {bg_sidebar};
-    border-right: {border_sidebar};
+    background: transparent;
+    border: none;
 }}
 QFrame#left_drawer {{
     background: {bg_drawer};
@@ -227,8 +223,8 @@ QFrame#left_drawer QFrame#sidebar {{
 }}
 QFrame#card, QFrame#queue {{
     background: {bg_card};
-    border: {border_card};
-    border-radius: 10px;
+    border: none;
+    border-radius: 28px;
 }}
 QFrame#right_drawer {{
     background: {bg_drawer};
@@ -238,28 +234,51 @@ QFrame#right_drawer QFrame#queue {{
     background: transparent;
     border: none;
 }}
-QFrame#video_top_bar {{
-    background: {video_top_bar_bg};
-    border-bottom: {border_video_top};
-}}
 QFrame#transport {{
     background: {bg_transport};
     border: none;
-    border-top: {border_transport};
-    border-radius: 0px;
+    border-radius: 28px;
 }}
-QFrame#transport[floating="true"] {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0.0 rgba(0, 0, 0, 0.0),
-        stop:0.25 rgba(15, 15, 15, 0.70),
-        stop:0.6 rgba(15, 15, 15, 0.88),
-        stop:1.0 rgba(15, 15, 15, 0.96));
+QFrame#video_top_bar, QFrame#transport[floating="true"] {{
+    background: #191a20;
     border: none;
-    border-radius: 0px;
+    border-radius: 26px;
+}}
+QFrame#video_top_bar {{
+    border-radius: 29px;
+}}
+QLabel#videoTitle {{
+    font-size: 16px;
+    font-weight: 700;
+    color: #ffffff;
+}}
+QFrame#video_top_bar QPushButton#chip, QFrame#transport[floating="true"] QComboBox {{
+    background: #303138;
+    border: none;
+    border-radius: 17px;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 34px;
+    padding: 0 14px;
+    qproperty-iconSize: 22px 22px;
+}}
+QFrame#video_top_bar QPushButton#chip:hover, QFrame#video_top_bar QPushButton#caption_btn:hover,
+QFrame#transport[floating="true"] QComboBox:hover {{
+    background: #464750;
+}}
+QFrame#transport[floating="true"] QComboBox QAbstractItemView {{
+    color: white;
+    background: #25262d;
+    selection-background-color: #464750;
 }}
 QFrame#transport[floating="true"] QPushButton#transport_round {{
     color: #ffffff;
-    qproperty-iconSize: 20px 20px;
+    padding: 0;
+    qproperty-iconSize: 26px 26px;
+}}
+QFrame#transport[floating="true"] QPushButton#play {{
+    qproperty-iconSize: 24px 24px;
 }}
 QFrame#transport[floating="true"] QPushButton#transport_round:hover {{
     background: rgba(255, 255, 255, 0.14);
@@ -301,7 +320,7 @@ QLabel {{
     color: {text_primary};
 }}
 QLabel#brand {{
-    font-size: 14px;
+    font-size: 24px;
     font-weight: 700;
     color: {text_strong};
     letter-spacing: -0.2px;
@@ -321,7 +340,7 @@ QLabel#heading {{
 }}
 QLabel#muted {{
     color: {text_muted};
-    font-size: 11px;
+    font-size: 12px;
 }}
 QLabel#section {{
     font-size: 15px;
@@ -337,11 +356,11 @@ QLabel#badge {{
     font-weight: 600;
 }}
 QPushButton {{
-    background: {btn_bg};
+    background: {bg_card};
     color: {text_primary};
     border: {btn_border};
-    border-radius: 7px;
-    padding: 6px 12px;
+    border-radius: 16px;
+    padding: 7px 12px;
     font-weight: 500;
     font-size: 12px;
 }}
@@ -377,52 +396,33 @@ QPushButton#primary:pressed {{
     border-color: {pressed};
 }}
 QPushButton#nav {{
-    text-align: left;
+    background: {bg_card};
+    color: {text_strong};
     border: 1px solid transparent;
-    background: transparent;
-    padding: 7px 10px;
-    min-height: 18px;
-    border-radius: 7px;
-    color: {nav_text};
-    font-size: 12.5px;
-    font-weight: 500;
+    border-radius: 20px;
+    min-height: 24px;
+    padding: 7px 13px;
+    font-size: 13px;
+    font-weight: 700;
     qproperty-iconSize: 16px 16px;
 }}
-QPushButton#nav:checked {{
-    background: rgba({r}, {g}, {b}, 0.14);
-    color: {text_strong};
-    border-color: transparent;
-    font-weight: 600;
-}}
 QPushButton#nav:hover {{
-    background: {nav_hover};
-    color: {nav_checked_text};
-    border-color: transparent;
+    background: rgba({r}, {g}, {b}, 0.15);
 }}
-QPushButton#nav:checked:hover {{
-    background: rgba({r}, {g}, {b}, 0.19);
-    color: {text_strong};
-    border-color: transparent;
-}}
-QPushButton#nav:pressed {{
-    background: rgba({r}, {g}, {b}, 0.22);
-}}
-QPushButton#nav:checked:pressed {{
-    background: rgba({r}, {g}, {b}, 0.24);
-    color: {text_strong};
-    border-color: transparent;
+QPushButton#nav:checked {{
+    background: {text_strong};
+    color: {bg_card};
 }}
 QPushButton#nav:focus {{
-    outline: none;
-    border-color: transparent;
+    border-color: {accent};
 }}
 QPushButton#chip {{
-    border-radius: 12px;
-    padding: 4px 11px;
-    font-size: 11px;
+    border-radius: 15px;
+    padding: 6px 13px;
+    font-size: 12px;
     font-weight: 500;
     background: {chip_bg};
-    border: {chip_border};
+    border: 1px solid transparent;
     color: {chip_text};
 }}
 QPushButton#chip:hover {{
@@ -430,8 +430,8 @@ QPushButton#chip:hover {{
     color: {text_strong};
 }}
 QPushButton#chip:checked {{
-    color: {text_strong};
-    background: rgba({r}, {g}, {b}, 0.16);
+    color: {bg_card};
+    background: {text_strong};
     border: 1px solid transparent;
     font-weight: 600;
 }}
@@ -520,8 +520,8 @@ QPushButton#caption_close:pressed {{
 QLineEdit {{
     background: {input_bg};
     border: {input_border};
-    border-radius: 8px;
-    padding: 8px 14px;
+    border-radius: 18px;
+    padding: 9px 16px;
     color: {text_strong};
     selection-background-color: {accent};
     selection-color: {text};
@@ -585,7 +585,7 @@ QComboBox {{
     border: {btn_border};
     border-radius: 6px;
     padding: 5px 12px;
-    background: {btn_bg};
+    background: {bg_card};
     color: {text_strong};
 }}
 QComboBox:hover {{
@@ -673,10 +673,10 @@ QListWidget#grid_view {{
 QListWidget#grid_view::item {{
     background: {grid_bg};
     border: {grid_border};
-    border-radius: 10px;
+    border-radius: 18px;
     padding: 10px;
     color: {grid_text};
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 500;
     text-align: center;
 }}
@@ -690,10 +690,10 @@ QListWidget#grid_view::item:selected {{
     color: {text_strong};
 }}
 QPushButton#view_toggle {{
-    background: {btn_bg};
+    background: {bg_card};
     border: {btn_border};
-    border-radius: 6px;
-    padding: 5px 8px;
+    border-radius: 18px;
+    padding: 3px 4px;
     min-width: 32px;
     max-width: 32px;
     min-height: 28px;
@@ -746,7 +746,7 @@ QToolTip {{
     border: {tooltip_border};
     border-radius: 4px;
     padding: 5px 8px;
-    font-size: 11px;
+    font-size: 12px;
 }}
 QDialog, QMessageBox {{
     background: {dialog_bg};

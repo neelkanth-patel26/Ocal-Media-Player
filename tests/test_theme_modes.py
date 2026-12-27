@@ -43,11 +43,11 @@ class TestThemeModes(unittest.TestCase):
         style_dark = get_stylesheet(is_light=False)
         style_light = get_stylesheet(is_light=True)
 
-        self.assertIn('background: #202020', style_dark)
-        self.assertIn('background: #181818', style_dark)
-        self.assertIn('color: #f3f3f3', style_dark)
+        self.assertIn('background: #18181b', style_dark)
+        self.assertIn('background: #222226', style_dark)
+        self.assertIn('color: #f4f4f5', style_dark)
 
-        self.assertIn('background: #f3f3f3', style_light)
+        self.assertIn('background: #ededf0', style_light)
         self.assertIn('background: #ffffff', style_light)
         self.assertIn('color: #1b1b1b', style_light)
 

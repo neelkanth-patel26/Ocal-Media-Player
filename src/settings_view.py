@@ -202,17 +202,12 @@ class SettingCard(QFrame):
 
     def update_style(self, is_light):
         self.is_light = is_light
-        if is_light:
-            bg = '#ffffff'
-            border = '1px solid rgba(0, 0, 0, 0.08)'
-        else:
-            bg = 'rgba(255, 255, 255, 0.04)'
-            border = '1px solid rgba(255, 255, 255, 0.07)'
+        bg = '#ffffff' if is_light else '#222226'
         self.setStyleSheet(f"""
             QFrame#settingCard {{
                 background: {bg};
-                border: {border};
-                border-radius: 8px;
+                border: none;
+                border-radius: 22px;
             }}
         """)
 
@@ -295,7 +290,8 @@ class SettingsView(QWidget):
         self.scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
 
         container = QWidget()
-        container.setStyleSheet("background: transparent;")
+        container.setObjectName("settingsContent")
+        container.setStyleSheet("QWidget#settingsContent { background: transparent; }")
         self.c_layout = QVBoxLayout(container)
         self.c_layout.setContentsMargins(10, 0, 20, 24)
         self.c_layout.setSpacing(16)
