@@ -355,3 +355,124 @@ def extract_media_metadata(file_path):
 
     return 0, {}
 
+
+def _notify_shell_update(file_path):
+    """Ask Windows Explorer to refresh cached metadata for the modified file."""
+    try:
+        import ctypes
+        shell32 = ctypes.windll.shell32
+        SHCNE_UPDATEITEM = 0x00002000
+        SHCNF_PATHW = 0x0005
+        shell32.SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, str(file_path), None)
+    except Exception:
+        pass
+
+
+def write_media_metadata(file_path, title=None, artist=None, album=None):
+    """Write Title, Artist, and Album permanently into the media file's embedded tags.
+
+    Returns (success: bool, message: str).
+    """
+    if not file_path or '://' in str(file_path):
+        return False, 'Streams do not have a local file to update.'
+
+    p = Path(file_path)
+    if not p.is_file():
+        return False, 'File not found on disk.'
+
+    try:
+        import mutagen
+        from mutagen.id3 import ID3, TIT2, TPE1, TALB, ID3NoHeaderError
+        from mutagen.mp4 import MP4
+        from mutagen.asf import ASF
+    except ImportError:
+        return False, 'Metadata writer dependency (mutagen) is not installed.'
+
+    ext = p.suffix.lower()
+    try:
+        if ext == '.mp3':
+            try:
+                tags = ID3(str(p))
+            except ID3NoHeaderError:
+                tags = ID3()
+            if title is not None:
+                tags.delall('TIT2')
+                if title:
+                    tags.add(TIT2(encoding=3, text=title))
+            if artist is not None:
+                tags.delall('TPE1')
+                if artist:
+                    tags.add(TPE1(encoding=3, text=artist))
+            if album is not None:
+                tags.delall('TALB')
+                if album:
+                    tags.add(TALB(encoding=3, text=album))
+            tags.save(str(p), v2_version=3)
+            _notify_shell_update(p)
+            return True, ''
+
+        if ext in ('.m4a', '.mp4', '.m4v', '.mov', '.aac'):
+            audio = MP4(str(p))
+            if audio.tags is None:
+                audio.add_tags()
+            for atom, val in (('\xa9nam', title), ('\xa9ART', artist), ('\xa9alb', album)):
+                if val is not None:
+                    if val:
+                        audio.tags[atom] = [val]
+                    else:
+                        audio.tags.pop(atom, None)
+            audio.save()
+            _notify_shell_update(p)
+            return True, ''
+
+        if ext in ('.wma', '.wmv', '.asf'):
+            audio = ASF(str(p))
+            for key, val in (('Title', title), ('Author', artist), ('WM/AlbumTitle', album)):
+                if val is not None:
+                    if val:
+                        audio.tags[key] = [val]
+                    else:
+                        audio.tags.pop(key, None)
+            audio.save()
+            _notify_shell_update(p)
+            return True, ''
+
+        audio = mutagen.File(str(p))
+        if audio is None:
+            return False, f'Format "{ext}" does not support embedded tag writing.'
+
+        if ext in ('.wav', '.aif', '.aiff'):
+            if audio.tags is None:
+                audio.add_tags()
+            if title is not None:
+                audio.tags.delall('TIT2')
+                if title:
+                    audio.tags.add(TIT2(encoding=3, text=title))
+            if artist is not None:
+                audio.tags.delall('TPE1')
+                if artist:
+                    audio.tags.add(TPE1(encoding=3, text=artist))
+            if album is not None:
+                audio.tags.delall('TALB')
+                if album:
+                    audio.tags.add(TALB(encoding=3, text=album))
+            audio.save()
+            _notify_shell_update(p)
+            return True, ''
+
+        if audio.tags is None:
+            audio.add_tags()
+        for key, val in (('title', title), ('artist', artist), ('album', album)):
+            if val is not None:
+                if val:
+                    audio.tags[key] = [val]
+                else:
+                    audio.tags.pop(key, None)
+        audio.save()
+        _notify_shell_update(p)
+        return True, ''
+    except PermissionError:
+        return False, 'File is locked by another program or read-only.'
+    except Exception as exc:
+        return False, str(exc)
+

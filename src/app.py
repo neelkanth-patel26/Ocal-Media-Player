@@ -12,14 +12,15 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QColor, QFont, QFontDatabase, QRegion, QPainter, QPainterPath, QPen, QBrush,
-    QLinearGradient, QRadialGradient, QShortcut, QKeySequence, QIcon, QPixmap, QCursor
+    QLinearGradient, QRadialGradient, QShortcut, QKeySequence, QIcon, QPixmap, QCursor,
+    QPalette
 )
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QFrame, QLabel, QPushButton, QVBoxLayout,
     QHBoxLayout, QGridLayout, QSizePolicy, QLineEdit, QTableWidget, QTableWidgetItem, QHeaderView,
     QAbstractItemView, QListWidget, QListWidgetItem, QSlider, QComboBox,
     QFileDialog, QInputDialog, QMessageBox, QMenu, QStackedWidget,
-    QStyle, QStyleOptionSlider,
+    QStyle, QStyleOptionSlider, QStyledItemDelegate, QStyleOptionViewItem
 )
 
 if __package__ is None or __package__ == '':
@@ -27,36 +28,36 @@ if __package__ is None or __package__ == '':
     from src.deck import RecordDeck
     from src.engine import Engine, ROOT
     from src.library import Library, AUDIO, VIDEO, clock
-    from src.theme import STYLE, get_stylesheet
+    from src.theme import STYLE, get_stylesheet, CleanComboBox, CleanMenu
     from src.win11 import (
         apply_win11_attributes, apply_win11_frameless_attributes, glyph,
         WIN11_ACCENT, WIN11_ACCENT_HOVER, WIN11_ACCENT_PRESSED,
         WIN11_ACCENT_BASE, WIN11_ACCENT_TEXT, WIN11_BG,
         is_windows_light_theme, get_windows_accent_palette, refresh_win11_theme,
-        make_accent_palette
+        make_accent_palette, set_widget_frosted_opacity
     )
     from src.dialogs import FluentDialog
     from src.icons import get_icon, get_navigation_icon, draw_web_media_glyph, get_centered_icon
     from src.artwork import get_media_artwork, clear_artwork_cache, create_fallback_artwork, set_active_accent, create_brand_badge, fallback_colors
-    from src.metadata import extract_media_metadata
+    from src.metadata import extract_media_metadata, write_media_metadata
     from src.settings_view import SettingsView
     from src.updater import CURRENT_VERSION
 else:
     from .deck import RecordDeck
     from .engine import Engine, ROOT
     from .library import Library, AUDIO, VIDEO, clock
-    from .theme import STYLE, get_stylesheet
+    from .theme import STYLE, get_stylesheet, CleanComboBox, CleanMenu
     from .win11 import (
         apply_win11_attributes, apply_win11_frameless_attributes, glyph,
         WIN11_ACCENT, WIN11_ACCENT_HOVER, WIN11_ACCENT_PRESSED,
         WIN11_ACCENT_BASE, WIN11_ACCENT_TEXT, WIN11_BG,
         is_windows_light_theme, get_windows_accent_palette, refresh_win11_theme,
-        make_accent_palette
+        make_accent_palette, set_widget_frosted_opacity
     )
     from .dialogs import FluentDialog
     from .icons import get_icon, get_navigation_icon, draw_web_media_glyph, get_centered_icon
     from .artwork import get_media_artwork, clear_artwork_cache, create_fallback_artwork, set_active_accent, create_brand_badge, fallback_colors
-    from .metadata import extract_media_metadata
+    from .metadata import extract_media_metadata, write_media_metadata
     from .settings_view import SettingsView
     from .updater import CURRENT_VERSION
 
@@ -237,7 +238,84 @@ class ClickableSlider(QSlider):
             super().mouseReleaseEvent(event)
 
 
+class LibraryRowDelegate(QStyledItemDelegate):
+    """Paints a single unified, curved-edge theme highlight box across all columns of a row."""
+    def __init__(self, table, accent, is_light=False):
+        super().__init__(table)
+        self.table = table
+        self.accent = QColor(accent)
+        self.is_light = is_light
+
+    def set_theme(self, accent, is_light):
+        self.accent = QColor(accent)
+        self.is_light = is_light
+        self.table.viewport().update()
+
+    def paint(self, painter, option, index):
+        row = index.row()
+        is_selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        is_hovered = (row == getattr(self.table, '_hovered_row', -1)) or bool(option.state & QStyle.StateFlag.State_MouseOver)
+
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setClipRect(option.rect)
+
+        vp_w = max(10.0, float(self.table.viewport().width()))
+        row_rect = QRectF(2.0, option.rect.top() + 2.0, vp_w - 4.0, max(10.0, option.rect.height() - 4.0))
+
+        if is_selected or is_hovered:
+            path = QPainterPath()
+            path.addRoundedRect(row_rect, 10.0, 10.0)
+            if is_selected:
+                fill = QColor(self.accent)
+                fill.setAlpha(42 if self.is_light else 48)
+                painter.fillPath(path, fill)
+                border = QColor(self.accent)
+                border.setAlpha(90 if self.is_light else 105)
+                painter.setPen(QPen(border, 1.0))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawPath(path)
+            else:
+                hover_fill = QColor(0, 0, 0, 10) if self.is_light else QColor(255, 255, 255, 13)
+                painter.fillPath(path, hover_fill)
+        else:
+            div_col = QColor(0, 0, 0, 11) if self.is_light else QColor(255, 255, 255, 11)
+            painter.setPen(QPen(div_col, 1.0))
+            y = option.rect.bottom()
+            painter.drawLine(option.rect.left(), y, option.rect.right(), y)
+
+        painter.restore()
+
+        opt = QStyleOptionViewItem(option)
+        opt.state &= ~QStyle.StateFlag.State_Selected
+        opt.state &= ~QStyle.StateFlag.State_MouseOver
+        opt.state &= ~QStyle.StateFlag.State_HasFocus
+        if is_selected:
+            opt.palette.setColor(QPalette.ColorRole.Text, QColor('#111111' if self.is_light else '#ffffff'))
+        super().paint(painter, opt, index)
+
+
 class LibraryTable(QTableWidget):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._hovered_row = -1
+        self.setMouseTracking(True)
+        self.viewport().setMouseTracking(True)
+
+    def mouseMoveEvent(self, event):
+        idx = self.indexAt(event.pos())
+        new_row = idx.row() if idx.isValid() else -1
+        if new_row != self._hovered_row:
+            self._hovered_row = new_row
+            self.viewport().update()
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event):
+        if self._hovered_row != -1:
+            self._hovered_row = -1
+            self.viewport().update()
+        super().leaveEvent(event)
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         width = self.viewport().width()
@@ -252,24 +330,39 @@ class ResponsiveGridView(QListWidget):
         self._min_cell_width = min_cell_width
         self._cell_height = cell_height
         self._last_cell_w = 0
+        self._in_layout = False
 
-    def update_grid_geometry(self):
-        avail = self.viewport().width() - 4
+    def update_grid_geometry(self, force=False):
+        if self._in_layout:
+            return
+        # contentsRect() accounts for QSS padding; reserve 20px for vertical scrollbar + rounding slack
+        # so the last column never wraps and leaves a ~168px dead gap on the right.
+        avail = self.contentsRect().width() - 20
         if avail < self._min_cell_width:
             return
         cols = max(1, avail // self._min_cell_width)
         cell_w = max(self._min_cell_width, avail // cols)
-        if cell_w != self._last_cell_w:
-            self._last_cell_w = cell_w
-            self.setGridSize(QSize(cell_w, self._cell_height))
+        if force or cell_w != self._last_cell_w:
+            self._in_layout = True
+            try:
+                self._last_cell_w = cell_w
+                self.setGridSize(QSize(cell_w, self._cell_height))
+                item_sz = QSize(max(140, cell_w - 10), self._cell_height - 10)
+                for i in range(self.count()):
+                    it = self.item(i)
+                    if it is not None:
+                        it.setSizeHint(item_sz)
+                self.doItemsLayout()
+            finally:
+                self._in_layout = False
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self.update_grid_geometry()
+        QTimer.singleShot(0, lambda: self.update_grid_geometry())
 
     def showEvent(self, event):
         super().showEvent(event)
-        self.update_grid_geometry()
+        QTimer.singleShot(0, lambda: self.update_grid_geometry(force=True))
 
 
 class FolderScan(QThread):
@@ -667,6 +760,10 @@ class PlayerWindow(QMainWindow):
         self.main_layout.addWidget(self.top_bar_widget)
         self.main_layout.addWidget(self.sidebar)
 
+        self._drag_offset = None
+        for drag_w in (self.top_bar_widget, self.brand_title, self.icon_badge, self.sidebar):
+            drag_w.installEventFilter(self)
+
         # Content Area: Collection Table & Queue Panel
         self.content_layout = QHBoxLayout()
         self.content_layout.setContentsMargins(0, 0, 0, 0)
@@ -674,6 +771,7 @@ class PlayerWindow(QMainWindow):
         self.main_layout.addLayout(self.content_layout, 1)
 
         self.home_deck = RecordDeck(accent)
+        self.home_deck.seek_requested.connect(self._seek_fraction)
         self.content_layout.addWidget(self.home_deck, 6)
         self.pages = QStackedWidget()
         self.pages.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
@@ -727,6 +825,8 @@ class PlayerWindow(QMainWindow):
 
         # Page 0: List View (Table)
         self.table = LibraryTable(0, 5)
+        self.table_delegate = LibraryRowDelegate(self.table, self.palette['accent'], self.is_light)
+        self.table.setItemDelegate(self.table_delegate)
         self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.table.setIconSize(QSize(36, 36))
         self.table.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
@@ -771,7 +871,7 @@ class PlayerWindow(QMainWindow):
         self.grid_view.setResizeMode(QListWidget.ResizeMode.Adjust)
         self.grid_view.setGridSize(QSize(172, 218))
         self.grid_view.setIconSize(QSize(140, 140))
-        self.grid_view.setSpacing(10)
+        self.grid_view.setSpacing(0)
         self.grid_view.setWordWrap(True)
         self.grid_view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.grid_view.itemDoubleClicked.connect(self.grid_play)
@@ -791,24 +891,27 @@ class PlayerWindow(QMainWindow):
         self.pages.addWidget(library_page)
 
         # Page 1: Now playing (Video) page
-        playing_page = QWidget()
-        playing = QVBoxLayout(playing_page)
-        playing.setContentsMargins(0, 0, 0, 0)
-        playing.setSpacing(12)
+        self.playing_page = QWidget()
+        self.playing_layout = QVBoxLayout(self.playing_page)
+        self.playing_layout.setContentsMargins(0, 0, 0, 0)
+        self.playing_layout.setSpacing(12)
 
         self.video = QFrame()
         self.video.setStyleSheet('background: #000000; border: none; border-radius: 0px;')
         self.video.setAttribute(Qt.WidgetAttribute.WA_NativeWindow)
         self.video.setMouseTracking(True)
         self.video.setMinimumHeight(280)
-        playing.addWidget(self.video, 1)
+        self.playing_layout.addWidget(self.video, 1)
 
         self.music_stage = RecordDeck(accent)
+        self.music_stage.seek_requested.connect(self._seek_fraction)
         self.music_now_title = self.music_stage.title
         self.music_now_artist = self.music_stage.artist
-        playing.addWidget(self.music_stage, 1)
+        self.playing_layout.addWidget(self.music_stage, 1)
         self.music_stage.hide()
 
+        playing = self.playing_layout
+        playing_page = self.playing_page
         self.video_info_container = QWidget()
         video_info_row = QHBoxLayout(self.video_info_container)
         video_info_row.setContentsMargins(16, 10, 16, 10)
@@ -1010,7 +1113,7 @@ class PlayerWindow(QMainWindow):
         right_box.setSpacing(10)
         right_box.addStretch(1)
 
-        self.speed = QComboBox()
+        self.speed = CleanComboBox()
         self.speed.setAccessibleName('Playback speed')
         self.speed.addItems(['0.5×', '0.75×', '1×', '1.25×', '1.5×', '2×'])
         self.speed.setCurrentIndex(2)
@@ -1200,6 +1303,19 @@ class PlayerWindow(QMainWindow):
         self.heading.setText('Library' if title == 'All media' else title)
         self.refresh()
 
+    def _seek_fraction(self, fraction):
+        if self.current and self.engine:
+            length = self.engine.length() or self.current.get('duration', 0)
+            if length > 0:
+                self.engine.seek(int(max(0.0, min(1.0, fraction)) * length))
+
+    def _restore_video_to_playing_page(self):
+        if hasattr(self, 'home_deck') and self.home_deck._embedded_video is not None:
+            self.home_deck.release_video()
+            self.video.setParent(self.playing_page)
+            self.playing_layout.insertWidget(0, self.video, 1)
+            self.video.show()
+
     def sync_decks(self):
         cover = None
         if self.current:
@@ -1209,6 +1325,12 @@ class PlayerWindow(QMainWindow):
             deck.accent = QColor(self.palette['accent'])
             deck.set_track(self.current, cover)
 
+        if (self.current and self.current.get('kind') in {'Video', 'Stream'}
+                and not self.is_video_mode and self.home_deck.isVisible()):
+            self.home_deck.embed_video(self.video)
+        elif not self.is_video_mode:
+            self._restore_video_to_playing_page()
+
     def sync_workspace(self):
         if self.is_video_mode:
             return
@@ -1217,17 +1339,23 @@ class PlayerWindow(QMainWindow):
         self.queue_frame.setVisible(not home and self.view != 'Settings')
         self.queue_toggle.setVisible(self.view == 'All media')
         self.nav['All media'].setChecked(home)
+        if not home:
+            self._restore_video_to_playing_page()
+        elif self.current and self.current.get('kind') in {'Video', 'Stream'}:
+            self.home_deck.embed_video(self.video)
 
     def update_music_stage(self):
         if not hasattr(self, 'music_stage'):
             return
         if self.current and self.current.get('kind') == 'Music':
+            self._restore_video_to_playing_page()
             self.video.hide()
             self.video_info_container.hide()
             self.music_stage.show()
             self.sync_decks()
         else:
             self.music_stage.hide()
+            self._restore_video_to_playing_page()
             self.video.show()
             self.video_info_container.show()
 
@@ -1235,6 +1363,7 @@ class PlayerWindow(QMainWindow):
         if self.is_video_mode:
             return
         self.is_video_mode = True
+        self._restore_video_to_playing_page()
 
         # Move sidebar to left drawer
         self.home_deck.hide()
@@ -1294,6 +1423,10 @@ class PlayerWindow(QMainWindow):
         self.reposition_video_overlays()
         self.video_top_bar.show()
         self.transport.show()
+        set_widget_frosted_opacity(self.video_top_bar, 255)
+        set_widget_frosted_opacity(self.transport, 255)
+        set_widget_frosted_opacity(self.left_drawer, 255)
+        set_widget_frosted_opacity(self.right_drawer, 255)
         self.wake_overlay_controls()
 
     def exit_video_watch_mode(self):
@@ -1304,6 +1437,7 @@ class PlayerWindow(QMainWindow):
         self.is_video_mode = False
         self.overlay_idle_timer.stop()
         self.transport.clearMask()
+        set_widget_frosted_opacity(self.transport, 255)
         self.unsetCursor()
 
         # Hide overlays
@@ -1534,6 +1668,8 @@ class PlayerWindow(QMainWindow):
             self.btn_view_list.setChecked(False)
             self.btn_view_grid.setIcon(get_icon('view_grid', accent_text, 16))
             self.btn_view_list.setIcon(get_icon('view_list', muted_icon, 16))
+            self.grid_view.update_grid_geometry(force=True)
+            QTimer.singleShot(0, lambda: self.grid_view.update_grid_geometry(force=True))
         else:
             self.collection_stack.setCurrentIndex(0)
             self.btn_view_list.setChecked(True)
@@ -1584,7 +1720,10 @@ class PlayerWindow(QMainWindow):
             title_cell.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
             title_cell.setToolTip('\n'.join(filter(None, [entry['title'], entry.get('artist'), entry['path']])))
             art_thumb = get_media_artwork(entry['path'], kind, 36, 4, is_light=self.is_light, accent=self.palette['accent'])
-            title_cell.setIcon(QIcon(art_thumb))
+            thumb_icon = QIcon(art_thumb)
+            thumb_icon.addPixmap(art_thumb, QIcon.Mode.Selected, QIcon.State.Off)
+            thumb_icon.addPixmap(art_thumb, QIcon.Mode.Selected, QIcon.State.On)
+            title_cell.setIcon(thumb_icon)
             if is_playing:
                 title_cell.setForeground(QColor(self.palette['accent']))
                 font = title_cell.font()
@@ -1643,7 +1782,7 @@ class PlayerWindow(QMainWindow):
             item.setIcon(QIcon(art))
             item.setData(Qt.ItemDataRole.UserRole, idx)
             self.grid_view.addItem(item)
-        self.grid_view.update_grid_geometry()
+        self.grid_view.update_grid_geometry(force=True)
 
         # Informative count label
         if self.view == 'All media':
@@ -1778,7 +1917,11 @@ class PlayerWindow(QMainWindow):
         self.status.setText('Opening ' + entry['title'])
         self.engine.volume(self.volume.value())
         if entry['kind'] in {'Video', 'Stream'}:
-            self.navigate('Now playing')
+            if self.home_deck.isVisible() and self.view == 'All media':
+                self.sync_decks()
+                self.refresh()
+            else:
+                self.navigate('Now playing')
         else:
             if self.view == 'Now playing':
                 self.exit_video_watch_mode()
@@ -1889,17 +2032,88 @@ class PlayerWindow(QMainWindow):
             self.show_entry_context_menu(self.visible_items[idx], idx, self.grid_view.viewport().mapToGlobal(pos))
 
     def show_entry_context_menu(self, entry, index, global_pos):
-        menu = QMenu(self)
-        menu.addAction('Play', lambda: self.start_queue(self.visible_items, index))
-        menu.addAction('Add to queue', lambda: self.enqueue(entry))
-        menu.addAction('Remove favorite' if entry['favorite'] else 'Add to favorites', lambda: self.favorite(entry))
+        menu = CleanMenu(self)
+        icon_col = '#222222' if getattr(self, 'is_light', False) else '#d4d4d8'
+        accent = self.palette['accent'] if hasattr(self, 'palette') else WIN11_ACCENT
+
+        act_play = menu.addAction('Play', lambda: self.start_queue(self.visible_items, index))
+        act_play.setIcon(get_icon('play', accent, 14))
+
+        act_q = menu.addAction('Add to queue', lambda: self.enqueue(entry))
+        act_q.setIcon(get_icon('nowplaying', icon_col, 14))
+
+        is_fav = bool(entry.get('favorite'))
+        act_fav = menu.addAction('Remove favorite' if is_fav else 'Add to favorites', lambda: self.favorite(entry))
+        act_fav.setIcon(get_icon('heart_fill' if is_fav else 'heart_outline', accent if is_fav else icon_col, 14))
+
         bookmarks = menu.addMenu('Jump to bookmark')
+        bookmarks.setIcon(get_icon('bookmark', icon_col, 14))
         bookmarks.setEnabled(bool(entry['bookmarks']))
         for mark in entry['bookmarks']:
             bookmarks.addAction(f'{clock(mark["time"])} · {mark["name"]}', lambda m=mark: self.jump_bookmark(entry, m['time']))
+
         menu.addSeparator()
-        menu.addAction('Remove from library (keep file)', lambda: self.remove_item(entry))
+
+        act_edit = menu.addAction('Edit details…', lambda: self.edit_item_details(entry))
+        act_edit.setIcon(get_icon('info', icon_col, 14))
+
+        act_rem = menu.addAction('Remove from library (keep file)', lambda: self.remove_item(entry))
+        act_rem.setIcon(get_icon('cap_close', '#ef4444', 12))
         menu.exec(global_pos)
+
+    def edit_item_details(self, entry):
+        updated, ok = FluentDialog.edit_details(self, entry)
+        if not ok or not updated:
+            return
+
+        is_active = bool(self.current and self.current.get('path') == entry.get('path'))
+        was_playing = False
+        resume_pos = 0
+        if is_active and self.engine:
+            was_playing = (self.engine.state == 2)
+            resume_pos = self.engine.position()
+            if self.engine.state in (1, 2, 3):
+                self.engine.stop()
+
+        ok_write, err_msg = write_media_metadata(
+            entry.get('path', ''),
+            title=updated['title'],
+            artist=updated['artist'],
+            album=updated['album'],
+        )
+
+        entry['title'] = updated['title']
+        entry['artist'] = updated['artist']
+        entry['album'] = updated['album']
+        entry['kind'] = updated['kind']
+        self.save()
+
+        if is_active and self.engine:
+            try:
+                self.engine.play(entry['path'])
+                if resume_pos > 0:
+                    self.pending_resume = resume_pos
+                if not was_playing:
+                    self.engine.pause(True)
+            except RuntimeError:
+                pass
+
+        if self.current is entry:
+            self.track_title.setText(entry['title'])
+            self.track_title.setToolTip(entry['title'])
+            self.playing_title.setText(entry['title'])
+            if hasattr(self, 'video_overlay_title'):
+                self.video_overlay_title.setToolTip(entry['title'])
+                self.update_video_title()
+            art = get_media_artwork(entry['path'], entry.get('kind', 'Music'), 42, 6, is_light=self.is_light, accent=self.palette['accent'])
+            self.media_thumb.set_media(entry.get('kind', ''), art, path=entry.get('path'))
+            self.sync_decks()
+        self.refresh()
+        self.update_queue()
+        if ok_write:
+            self.status.setText(f'Updated file metadata for {entry["title"]}')
+        else:
+            self.status.setText(f'Updated in library ({err_msg})')
 
     def enqueue(self, entry):
         self.queue.append(entry)
@@ -1933,7 +2147,7 @@ class PlayerWindow(QMainWindow):
         row = self.queue_list.indexAt(pos).row()
         if row < 0:
             return
-        menu = QMenu(self)
+        menu = CleanMenu(self)
         if row != self.queue_index:
             menu.addAction('Remove from queue', lambda: self.remove_queue(row))
         if row > 0:
@@ -2058,7 +2272,7 @@ class PlayerWindow(QMainWindow):
             self.pending_resume = moment
 
     def tools_menu(self):
-        menu = QMenu(self)
+        menu = CleanMenu(self)
         menu.addAction('Load subtitles…', self.load_subtitles)
         menu.addAction('Save video snapshot…', self.snapshot)
         ar_menu = menu.addMenu('Aspect ratio')
@@ -2151,10 +2365,11 @@ class PlayerWindow(QMainWindow):
         self.play_button.setIcon(get_icon('pause' if state == 2 else 'play', self.palette['text'], 20))
         for deck in (self.home_deck, self.music_stage):
             if deck.isVisible():
+                deck.set_playing(state == 2)
                 progress = position / length if length > 0 else 0
                 if progress != deck.progress:
                     deck.progress = progress
-                    deck.update(0, deck.height() - 56, deck.width(), 56)
+                    deck.update(0, deck.height() - 64, deck.width(), 64)
         self.elapsed.setText(clock(position))
         self.duration.setText(clock(length))
         if hasattr(self, 'video_time_label'):
@@ -2196,12 +2411,44 @@ class PlayerWindow(QMainWindow):
         apply_win11_frameless_attributes(self, getattr(self, 'is_light', False))
 
     def toggle_max(self):
+        if getattr(self, '_win_anim', None) and self._win_anim.state() == QPropertyAnimation.State.Running:
+            return
         if self.isMaximized():
+            start_geo = self.geometry()
+            target_geo = getattr(self, '_normal_geometry', None)
+            if not target_geo or target_geo.width() < 400:
+                screen = self.screen() or QApplication.primaryScreen()
+                avail = screen.availableGeometry() if screen else QRect(100, 80, 1120, 740)
+                w, h = min(1160, int(avail.width() * 0.78)), min(760, int(avail.height() * 0.80))
+                target_geo = QRect(avail.x() + (avail.width() - w) // 2, avail.y() + (avail.height() - h) // 2, w, h)
             self.showNormal()
+            self.setGeometry(start_geo)
+            anim = QPropertyAnimation(self, b'geometry', self)
+            anim.setDuration(170)
+            anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+            anim.setStartValue(start_geo)
+            anim.setEndValue(target_geo)
+            anim.finished.connect(self._on_win_resize_anim_done)
+            self._win_anim = anim
+            anim.start()
         else:
-            self.showMaximized()
+            self._normal_geometry = self.geometry()
+            screen = self.screen() or QApplication.primaryScreen()
+            avail = screen.availableGeometry() if screen else self.geometry()
+            anim = QPropertyAnimation(self, b'geometry', self)
+            anim.setDuration(170)
+            anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+            anim.setStartValue(self._normal_geometry)
+            anim.setEndValue(avail)
+            anim.finished.connect(lambda: (self.showMaximized(), self._on_win_resize_anim_done()))
+            self._win_anim = anim
+            anim.start()
+
+    def _on_win_resize_anim_done(self):
         self.update_max_button()
         apply_win11_frameless_attributes(self, getattr(self, 'is_light', False))
+        if getattr(self, 'collection_layout_mode', 'list') == 'grid' and hasattr(self, 'grid_view'):
+            self.grid_view.update_grid_geometry(force=True)
 
     def update_max_button(self):
         cap_color = '#333333' if getattr(self, 'is_light', False) else '#cccccc'
@@ -2310,7 +2557,7 @@ class PlayerWindow(QMainWindow):
                 self.settings_view.ar_combo.blockSignals(False)
 
     def show_aspect_menu(self):
-        menu = QMenu(self)
+        menu = CleanMenu(self)
         current_ar = self.library.settings.get('video_aspect', 'Auto')
         for code, label in SettingsView.ASPECT_RATIOS:
             act = menu.addAction(label)
@@ -2324,7 +2571,7 @@ class PlayerWindow(QMainWindow):
             menu.exec(QCursor.pos())
 
     def show_video_context_menu(self, global_pos):
-        menu = QMenu(self)
+        menu = CleanMenu(self)
         is_playing = self.engine and self.engine.state == 2
         play_act = menu.addAction('Pause' if is_playing else 'Play')
         play_act.setIcon(get_icon('pause' if is_playing else 'play', '#ffffff', 14))
@@ -2373,6 +2620,8 @@ class PlayerWindow(QMainWindow):
         accent_base = palette.get('base', accent)
 
         cap_color = '#333333' if is_light else '#cccccc'
+        if hasattr(self, 'table_delegate'):
+            self.table_delegate.set_theme(accent, is_light)
         primary_icon = '#1b1b1b' if is_light else '#ffffff'
         nav_icon = '#555555' if is_light else '#a8a8b0'
         muted_icon = '#666666' if is_light else '#a0a0a0'
@@ -2469,6 +2718,11 @@ class PlayerWindow(QMainWindow):
         super().resizeEvent(event)
         if self.is_video_mode:
             self.reposition_video_overlays()
+        anim = getattr(self, '_win_anim', None)
+        if anim and anim.state() == QPropertyAnimation.State.Running:
+            return
+        if getattr(self, 'collection_layout_mode', 'list') == 'grid' and hasattr(self, 'grid_view'):
+            self.grid_view.update_grid_geometry(force=True)
 
     def changeEvent(self, event):
         super().changeEvent(event)
@@ -2481,8 +2735,97 @@ class PlayerWindow(QMainWindow):
         elif etype in (QEvent.Type.ActivationChange, QEvent.Type.PaletteChange, QEvent.Type.ApplicationPaletteChange):
             self.check_system_theme()
 
+    def _is_in_drag_header(self, global_pos):
+        if self.isFullScreen():
+            return False
+        local = self.mapFromGlobal(global_pos)
+        if local.y() < 6 or local.x() < 6 or local.x() > self.width() - 6:
+            return False
+        child = self.childAt(local)
+        if isinstance(child, (QPushButton, QLineEdit, QComboBox)):
+            return False
+        if local.y() <= 98 and not getattr(self, 'is_video_mode', False):
+            return True
+        if getattr(self, 'is_video_mode', False):
+            vbar = getattr(self, 'video_top_bar', None)
+            if vbar and vbar.isVisible() and vbar.geometry().contains(local):
+                return True
+        return False
+
+    def _begin_window_drag(self, global_pos):
+        if self.isFullScreen():
+            return False
+        if self.isMaximized():
+            old_w = max(1, self.width())
+            ratio_x = max(0.1, min(0.9, (global_pos.x() - self.x()) / old_w))
+            target = getattr(self, '_normal_geometry', None)
+            self.showNormal()
+            if target and target.width() >= 400:
+                self.resize(target.size())
+            new_x = int(global_pos.x() - self.width() * ratio_x)
+            new_y = max(0, int(global_pos.y() - 20))
+            self.move(new_x, new_y)
+        wh = self.windowHandle()
+        if wh is not None and wh.startSystemMove():
+            return True
+        self._drag_offset = global_pos - self.frameGeometry().topLeft()
+        return True
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            gpos = event.globalPosition().toPoint() if hasattr(event, 'globalPosition') else event.globalPos()
+            if self._is_in_drag_header(gpos) and self._begin_window_drag(gpos):
+                event.accept()
+                return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._drag_offset is not None and (event.buttons() & Qt.MouseButton.LeftButton):
+            gpos = event.globalPosition().toPoint() if hasattr(event, 'globalPosition') else event.globalPos()
+            self.move(gpos - self._drag_offset)
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self._drag_offset is not None:
+            self._drag_offset = None
+        super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            gpos = event.globalPosition().toPoint() if hasattr(event, 'globalPosition') else event.globalPos()
+            if self._is_in_drag_header(gpos):
+                self.toggle_max()
+                event.accept()
+                return
+        super().mouseDoubleClickEvent(event)
+
     def eventFilter(self, obj, event):
         try:
+            etype = event.type()
+            if obj in (
+                getattr(self, 'top_bar_widget', None),
+                getattr(self, 'brand_title', None),
+                getattr(self, 'icon_badge', None),
+                getattr(self, 'sidebar', None),
+            ):
+                if etype == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton:
+                    gpos = event.globalPosition().toPoint() if hasattr(event, 'globalPosition') else event.globalPos()
+                    if self._is_in_drag_header(gpos) and self._begin_window_drag(gpos):
+                        return True
+                elif etype == QEvent.Type.MouseMove and self._drag_offset is not None and (event.buttons() & Qt.MouseButton.LeftButton):
+                    gpos = event.globalPosition().toPoint() if hasattr(event, 'globalPosition') else event.globalPos()
+                    self.move(gpos - self._drag_offset)
+                    return True
+                elif etype == QEvent.Type.MouseButtonRelease and self._drag_offset is not None:
+                    self._drag_offset = None
+                    return True
+                elif etype == QEvent.Type.MouseButtonDblClick and event.button() == Qt.MouseButton.LeftButton:
+                    gpos = event.globalPosition().toPoint() if hasattr(event, 'globalPosition') else event.globalPos()
+                    if self._is_in_drag_header(gpos):
+                        self.toggle_max()
+                        return True
             if getattr(self, 'is_video_mode', False):
                 etype = event.type()
                 if etype == QEvent.Type.Resize and obj is self.video_overlay_title:
@@ -2513,9 +2856,8 @@ class PlayerWindow(QMainWindow):
                 if msg.message in (0x001A, 0x0320):  # WM_SETTINGCHANGE, WM_DWMCOLORIZATIONCOLORCHANGED
                     self.check_system_theme()
                 elif msg.message == 0x0084:  # WM_NCHITTEST
-                    x = ctypes.c_short(msg.lParam & 0xffff).value
-                    y = ctypes.c_short((msg.lParam >> 16) & 0xffff).value
-                    local = self.mapFromGlobal(QPoint(x, y))
+                    # Use Qt logical cursor coordinates so hit-testing matches at any Windows DPI scale.
+                    local = self.mapFromGlobal(QCursor.pos())
                     w = self.width()
                     h = self.height()
                     border = 6
@@ -2537,11 +2879,6 @@ class PlayerWindow(QMainWindow):
                             return True, 10  # HTLEFT
                         if local.x() > w - border:
                             return True, 11  # HTRIGHT
-                    # Drag area: top 58px when not fullscreen and not over buttons or inputs
-                    if not self.isFullScreen() and local.y() < 58:
-                        child = self.childAt(local)
-                        if child is None or not isinstance(child, (QPushButton, QLineEdit, QComboBox)):
-                            return True, 2  # HTCAPTION
                     return True, 1  # HTCLIENT
             except Exception:
                 pass

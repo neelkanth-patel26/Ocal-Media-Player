@@ -13,6 +13,7 @@ from .win11 import (
     WIN11_ACCENT_BASE, WIN11_ACCENT_TEXT, WIN11_ACCENT_RGB
 )
 from .icons import get_icon
+from .theme import CleanComboBox
 
 
 class FluentBadge(QWidget):
@@ -28,7 +29,9 @@ class FluentBadge(QWidget):
             if is_light is None:
                 is_light = is_windows_light_theme()
         self.is_light = is_light
-        self.palette_data = getattr(parent, 'palette', None)
+        self.palette_data = getattr(parent, 'palette_data', None)
+        if not isinstance(self.palette_data, dict):
+            self.palette_data = getattr(parent, 'palette', None)
         if not isinstance(self.palette_data, dict):
             self.palette_data = get_windows_accent_palette(is_light)
 
@@ -71,7 +74,9 @@ class FluentDialog(QDialog):
             if is_light is None:
                 is_light = is_windows_light_theme()
         self.is_light = is_light
-        self.palette_data = getattr(parent, 'palette', None)
+        self.palette_data = getattr(parent, 'palette_data', None)
+        if not isinstance(self.palette_data, dict):
+            self.palette_data = getattr(parent, 'palette', None)
         if not isinstance(self.palette_data, dict):
             self.palette_data = get_windows_accent_palette(is_light)
 
@@ -219,7 +224,7 @@ class FluentDialog(QDialog):
         header.setContentsMargins(0, 0, 0, 0)
         header.setSpacing(14)
         header.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-        badge = FluentBadge('play', use_gradient=True, size=46)
+        badge = FluentBadge('play', use_gradient=True, size=46, parent=dlg)
         header.addWidget(badge)
 
         h_texts = QVBoxLayout()
@@ -298,6 +303,105 @@ class FluentDialog(QDialog):
         return dlg.exec()
 
     @classmethod
+    def edit_details(cls, parent, entry):
+        """Show a Fluent dialog to edit track/video title, artist, album, and type."""
+        dlg = cls(parent, title='Edit Details')
+        dlg.setMinimumWidth(460)
+        layout = QVBoxLayout(dlg)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(14)
+
+        kind = entry.get('kind', 'Music')
+        badge_icon = 'video' if kind == 'Video' else ('stream' if kind == 'Stream' else 'music')
+
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.setSpacing(14)
+        header.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+        header.addWidget(FluentBadge(badge_icon, use_gradient=False, size=46, parent=dlg))
+
+        h_texts = QVBoxLayout()
+        h_texts.setContentsMargins(0, 0, 0, 0)
+        h_texts.setSpacing(1)
+        sub = QLabel('MEDIA METADATA')
+        sub.setObjectName('dialogSubtitle')
+        h_texts.addWidget(sub)
+        t_lbl = QLabel('Edit Details')
+        t_lbl.setObjectName('dialogTitle')
+        h_texts.addWidget(t_lbl)
+        header.addLayout(h_texts, 1)
+        layout.addLayout(header)
+
+        sep = QFrame()
+        sep.setObjectName('dialogSeparator')
+        layout.addWidget(sep)
+
+        form = QGridLayout()
+        form.setHorizontalSpacing(14)
+        form.setVerticalSpacing(10)
+
+        def _lbl(text):
+            l = QLabel(text)
+            l.setObjectName('dialogBody')
+            return l
+
+        title_edit = QLineEdit(entry.get('title', ''))
+        title_edit.setPlaceholderText('Track or video title')
+        artist_edit = QLineEdit(entry.get('artist', ''))
+        artist_edit.setPlaceholderText('Artist or creator')
+        album_edit = QLineEdit(entry.get('album', ''))
+        album_edit.setPlaceholderText('Album or collection')
+        kind_combo = CleanComboBox()
+        kind_combo.addItems(['Music', 'Video', 'Stream'])
+        k_idx = kind_combo.findText(kind)
+        if k_idx >= 0:
+            kind_combo.setCurrentIndex(k_idx)
+
+        form.addWidget(_lbl('Title'), 0, 0)
+        form.addWidget(title_edit, 0, 1)
+        form.addWidget(_lbl('Artist'), 1, 0)
+        form.addWidget(artist_edit, 1, 1)
+        form.addWidget(_lbl('Album'), 2, 0)
+        form.addWidget(album_edit, 2, 1)
+        form.addWidget(_lbl('Type'), 3, 0)
+        form.addWidget(kind_combo, 3, 1)
+        layout.addLayout(form)
+
+        path_lbl = QLabel(entry.get('path', ''))
+        path_lbl.setObjectName('dialogSubtitle')
+        path_lbl.setWordWrap(False)
+        path_lbl.setToolTip(entry.get('path', ''))
+        path_lbl.setText(path_lbl.fontMetrics().elidedText(entry.get('path', ''), Qt.TextElideMode.ElideMiddle, 400))
+        layout.addWidget(path_lbl)
+
+        footer = QHBoxLayout()
+        footer.addStretch(1)
+
+        cancel_btn = QPushButton('Cancel')
+        cancel_btn.clicked.connect(dlg.reject)
+        footer.addWidget(cancel_btn)
+
+        save_btn = QPushButton('Save')
+        save_btn.setObjectName('dialogPrimary')
+        save_btn.clicked.connect(dlg.accept)
+        footer.addWidget(save_btn)
+
+        title_edit.returnPressed.connect(dlg.accept)
+        layout.addLayout(footer)
+        title_edit.setFocus()
+        title_edit.selectAll()
+
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            new_title = title_edit.text().strip() or entry.get('title', '')
+            return {
+                'title': new_title,
+                'artist': artist_edit.text().strip(),
+                'album': album_edit.text().strip(),
+                'kind': kind_combo.currentText(),
+            }, True
+        return None, False
+
+    @classmethod
     def shortcuts(cls, parent):
         """Display Windows 11 Keyboard Shortcuts ContentDialog."""
         dlg = cls(parent, title='Keyboard Shortcuts')
@@ -311,7 +415,7 @@ class FluentDialog(QDialog):
         header.setContentsMargins(0, 0, 0, 0)
         header.setSpacing(14)
         header.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-        badge = FluentBadge('keyboard', use_gradient=False, size=46)
+        badge = FluentBadge('keyboard', use_gradient=False, size=46, parent=dlg)
         header.addWidget(badge)
 
         h_texts = QVBoxLayout()
@@ -385,6 +489,105 @@ class FluentDialog(QDialog):
         return dlg.exec()
 
     @classmethod
+    def edit_details(cls, parent, entry):
+        """Show a Fluent dialog to edit track/video title, artist, album, and type."""
+        dlg = cls(parent, title='Edit Details')
+        dlg.setMinimumWidth(460)
+        layout = QVBoxLayout(dlg)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(14)
+
+        kind = entry.get('kind', 'Music')
+        badge_icon = 'video' if kind == 'Video' else ('stream' if kind == 'Stream' else 'music')
+
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.setSpacing(14)
+        header.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+        header.addWidget(FluentBadge(badge_icon, use_gradient=False, size=46, parent=dlg))
+
+        h_texts = QVBoxLayout()
+        h_texts.setContentsMargins(0, 0, 0, 0)
+        h_texts.setSpacing(1)
+        sub = QLabel('MEDIA METADATA')
+        sub.setObjectName('dialogSubtitle')
+        h_texts.addWidget(sub)
+        t_lbl = QLabel('Edit Details')
+        t_lbl.setObjectName('dialogTitle')
+        h_texts.addWidget(t_lbl)
+        header.addLayout(h_texts, 1)
+        layout.addLayout(header)
+
+        sep = QFrame()
+        sep.setObjectName('dialogSeparator')
+        layout.addWidget(sep)
+
+        form = QGridLayout()
+        form.setHorizontalSpacing(14)
+        form.setVerticalSpacing(10)
+
+        def _lbl(text):
+            l = QLabel(text)
+            l.setObjectName('dialogBody')
+            return l
+
+        title_edit = QLineEdit(entry.get('title', ''))
+        title_edit.setPlaceholderText('Track or video title')
+        artist_edit = QLineEdit(entry.get('artist', ''))
+        artist_edit.setPlaceholderText('Artist or creator')
+        album_edit = QLineEdit(entry.get('album', ''))
+        album_edit.setPlaceholderText('Album or collection')
+        kind_combo = CleanComboBox()
+        kind_combo.addItems(['Music', 'Video', 'Stream'])
+        k_idx = kind_combo.findText(kind)
+        if k_idx >= 0:
+            kind_combo.setCurrentIndex(k_idx)
+
+        form.addWidget(_lbl('Title'), 0, 0)
+        form.addWidget(title_edit, 0, 1)
+        form.addWidget(_lbl('Artist'), 1, 0)
+        form.addWidget(artist_edit, 1, 1)
+        form.addWidget(_lbl('Album'), 2, 0)
+        form.addWidget(album_edit, 2, 1)
+        form.addWidget(_lbl('Type'), 3, 0)
+        form.addWidget(kind_combo, 3, 1)
+        layout.addLayout(form)
+
+        path_lbl = QLabel(entry.get('path', ''))
+        path_lbl.setObjectName('dialogSubtitle')
+        path_lbl.setWordWrap(False)
+        path_lbl.setToolTip(entry.get('path', ''))
+        path_lbl.setText(path_lbl.fontMetrics().elidedText(entry.get('path', ''), Qt.TextElideMode.ElideMiddle, 400))
+        layout.addWidget(path_lbl)
+
+        footer = QHBoxLayout()
+        footer.addStretch(1)
+
+        cancel_btn = QPushButton('Cancel')
+        cancel_btn.clicked.connect(dlg.reject)
+        footer.addWidget(cancel_btn)
+
+        save_btn = QPushButton('Save')
+        save_btn.setObjectName('dialogPrimary')
+        save_btn.clicked.connect(dlg.accept)
+        footer.addWidget(save_btn)
+
+        title_edit.returnPressed.connect(dlg.accept)
+        layout.addLayout(footer)
+        title_edit.setFocus()
+        title_edit.selectAll()
+
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            new_title = title_edit.text().strip() or entry.get('title', '')
+            return {
+                'title': new_title,
+                'artist': artist_edit.text().strip(),
+                'album': album_edit.text().strip(),
+                'kind': kind_combo.currentText(),
+            }, True
+        return None, False
+
+    @classmethod
     def prompt_stream(cls, parent, default_url=''):
         """Prompt for a network stream URL using Windows 11 Fluent ContentDialog."""
         dlg = cls(parent, title='Open Network Stream')
@@ -398,7 +601,7 @@ class FluentDialog(QDialog):
         header.setContentsMargins(0, 0, 0, 0)
         header.setSpacing(14)
         header.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-        badge = FluentBadge('stream', use_gradient=False, size=46)
+        badge = FluentBadge('stream', use_gradient=False, size=46, parent=dlg)
         header.addWidget(badge)
 
         h_texts = QVBoxLayout()
@@ -475,7 +678,7 @@ class FluentDialog(QDialog):
         header.setContentsMargins(0, 0, 0, 0)
         header.setSpacing(14)
         header.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-        badge = FluentBadge(icon_name, use_gradient=False, size=46)
+        badge = FluentBadge(icon_name, use_gradient=False, size=46, parent=dlg)
         header.addWidget(badge)
 
         h_texts = QVBoxLayout()
@@ -516,4 +719,103 @@ class FluentDialog(QDialog):
         layout.addLayout(footer)
         ok_btn.setFocus()
         return dlg.exec()
+
+    @classmethod
+    def edit_details(cls, parent, entry):
+        """Show a Fluent dialog to edit track/video title, artist, album, and type."""
+        dlg = cls(parent, title='Edit Details')
+        dlg.setMinimumWidth(460)
+        layout = QVBoxLayout(dlg)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(14)
+
+        kind = entry.get('kind', 'Music')
+        badge_icon = 'video' if kind == 'Video' else ('stream' if kind == 'Stream' else 'music')
+
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.setSpacing(14)
+        header.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+        header.addWidget(FluentBadge(badge_icon, use_gradient=False, size=46, parent=dlg))
+
+        h_texts = QVBoxLayout()
+        h_texts.setContentsMargins(0, 0, 0, 0)
+        h_texts.setSpacing(1)
+        sub = QLabel('MEDIA METADATA')
+        sub.setObjectName('dialogSubtitle')
+        h_texts.addWidget(sub)
+        t_lbl = QLabel('Edit Details')
+        t_lbl.setObjectName('dialogTitle')
+        h_texts.addWidget(t_lbl)
+        header.addLayout(h_texts, 1)
+        layout.addLayout(header)
+
+        sep = QFrame()
+        sep.setObjectName('dialogSeparator')
+        layout.addWidget(sep)
+
+        form = QGridLayout()
+        form.setHorizontalSpacing(14)
+        form.setVerticalSpacing(10)
+
+        def _lbl(text):
+            l = QLabel(text)
+            l.setObjectName('dialogBody')
+            return l
+
+        title_edit = QLineEdit(entry.get('title', ''))
+        title_edit.setPlaceholderText('Track or video title')
+        artist_edit = QLineEdit(entry.get('artist', ''))
+        artist_edit.setPlaceholderText('Artist or creator')
+        album_edit = QLineEdit(entry.get('album', ''))
+        album_edit.setPlaceholderText('Album or collection')
+        kind_combo = CleanComboBox()
+        kind_combo.addItems(['Music', 'Video', 'Stream'])
+        k_idx = kind_combo.findText(kind)
+        if k_idx >= 0:
+            kind_combo.setCurrentIndex(k_idx)
+
+        form.addWidget(_lbl('Title'), 0, 0)
+        form.addWidget(title_edit, 0, 1)
+        form.addWidget(_lbl('Artist'), 1, 0)
+        form.addWidget(artist_edit, 1, 1)
+        form.addWidget(_lbl('Album'), 2, 0)
+        form.addWidget(album_edit, 2, 1)
+        form.addWidget(_lbl('Type'), 3, 0)
+        form.addWidget(kind_combo, 3, 1)
+        layout.addLayout(form)
+
+        path_lbl = QLabel(entry.get('path', ''))
+        path_lbl.setObjectName('dialogSubtitle')
+        path_lbl.setWordWrap(False)
+        path_lbl.setToolTip(entry.get('path', ''))
+        path_lbl.setText(path_lbl.fontMetrics().elidedText(entry.get('path', ''), Qt.TextElideMode.ElideMiddle, 400))
+        layout.addWidget(path_lbl)
+
+        footer = QHBoxLayout()
+        footer.addStretch(1)
+
+        cancel_btn = QPushButton('Cancel')
+        cancel_btn.clicked.connect(dlg.reject)
+        footer.addWidget(cancel_btn)
+
+        save_btn = QPushButton('Save')
+        save_btn.setObjectName('dialogPrimary')
+        save_btn.clicked.connect(dlg.accept)
+        footer.addWidget(save_btn)
+
+        title_edit.returnPressed.connect(dlg.accept)
+        layout.addLayout(footer)
+        title_edit.setFocus()
+        title_edit.selectAll()
+
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            new_title = title_edit.text().strip() or entry.get('title', '')
+            return {
+                'title': new_title,
+                'artist': artist_edit.text().strip(),
+                'album': album_edit.text().strip(),
+                'kind': kind_combo.currentText(),
+            }, True
+        return None, False
 

@@ -11,6 +11,7 @@ from PySide6.QtCore import Qt, Signal, QRectF, QPropertyAnimation, Property, QEa
 from PySide6.QtGui import QColor, QPainter, QBrush, QPen, QFont
 
 from .icons import get_icon
+from .theme import CleanComboBox
 from .win11 import get_windows_accent_palette, is_windows_light_theme, make_accent_palette
 from .updater import UpdateCheckerThread, UpdateDownloaderThread, launch_installer_and_exit, CURRENT_VERSION
 from .system_integration import is_registered_in_default_apps, register_default_media_player, open_windows_default_apps_settings
@@ -332,7 +333,7 @@ class SettingsView(QWidget):
         t_texts.addWidget(t_desc)
         t_row.addLayout(t_texts, 1)
 
-        self.theme_combo = QComboBox()
+        self.theme_combo = CleanComboBox()
         self.theme_combo.setMinimumWidth(180)
         self.theme_combo.addItems(['Follow Windows (Auto)', 'Dark Mode', 'Light Mode'])
         self.theme_combo.currentIndexChanged.connect(self._on_theme_combo_changed)
@@ -439,7 +440,7 @@ class SettingsView(QWidget):
         eq_texts.addWidget(eq_desc)
         eq_row.addLayout(eq_texts, 1)
 
-        self.eq_combo = QComboBox()
+        self.eq_combo = CleanComboBox()
         self.eq_combo.setMinimumWidth(220)
         for code, name in self.EQUALIZER_PRESETS:
             self.eq_combo.addItem(name, code)
@@ -489,7 +490,7 @@ class SettingsView(QWidget):
         ar_texts.addWidget(ar_desc)
         ar_row.addLayout(ar_texts, 1)
 
-        self.ar_combo = QComboBox()
+        self.ar_combo = CleanComboBox()
         self.ar_combo.setMinimumWidth(220)
         for code, name in self.ASPECT_RATIOS:
             self.ar_combo.addItem(name, code)

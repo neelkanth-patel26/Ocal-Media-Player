@@ -369,6 +369,32 @@ def apply_win11_attributes(window, is_light=None, caption_color_hex=None):
         return False
 
 
+def set_widget_frosted_opacity(widget, alpha=218):
+    """Apply real Win32 WS_EX_LAYERED translucency to a native child overlay widget."""
+    if sys.platform != 'win32' or widget is None:
+        return False
+    try:
+        hwnd = int(widget.winId())
+        if not hwnd:
+            return False
+        user32 = ctypes.windll.user32
+        GWL_EXSTYLE = -20
+        WS_EX_LAYERED = 0x00080000
+        LWA_ALPHA = 0x00000002
+
+        ex_style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+        if alpha is None or alpha >= 255:
+            if ex_style & WS_EX_LAYERED:
+                user32.SetWindowLongW(hwnd, GWL_EXSTYLE, ex_style & ~WS_EX_LAYERED)
+        else:
+            if not (ex_style & WS_EX_LAYERED):
+                user32.SetWindowLongW(hwnd, GWL_EXSTYLE, ex_style | WS_EX_LAYERED)
+            user32.SetLayeredWindowAttributes(hwnd, 0, max(0, min(255, int(alpha))), LWA_ALPHA)
+        return True
+    except Exception:
+        return False
+
+
 class DWM_MARGINS(ctypes.Structure):
     _fields_ = [
         ('cxLeftWidth', c_int),
@@ -413,6 +439,32 @@ def apply_win11_frameless_attributes(window, is_light=None):
         margins = DWM_MARGINS(0, 0, 0, 0)
         dwm.DwmExtendFrameIntoClientArea(hwnd, byref(margins))
 
+        return True
+    except Exception:
+        return False
+
+
+def set_widget_frosted_opacity(widget, alpha=218):
+    """Apply real Win32 WS_EX_LAYERED translucency to a native child overlay widget."""
+    if sys.platform != 'win32' or widget is None:
+        return False
+    try:
+        hwnd = int(widget.winId())
+        if not hwnd:
+            return False
+        user32 = ctypes.windll.user32
+        GWL_EXSTYLE = -20
+        WS_EX_LAYERED = 0x00080000
+        LWA_ALPHA = 0x00000002
+
+        ex_style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+        if alpha is None or alpha >= 255:
+            if ex_style & WS_EX_LAYERED:
+                user32.SetWindowLongW(hwnd, GWL_EXSTYLE, ex_style & ~WS_EX_LAYERED)
+        else:
+            if not (ex_style & WS_EX_LAYERED):
+                user32.SetWindowLongW(hwnd, GWL_EXSTYLE, ex_style | WS_EX_LAYERED)
+            user32.SetLayeredWindowAttributes(hwnd, 0, max(0, min(255, int(alpha))), LWA_ALPHA)
         return True
     except Exception:
         return False

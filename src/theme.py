@@ -1,4 +1,7 @@
 """Ocal Music Design stylesheet for Ocal Media Player with Light & Dark mode support."""
+from PySide6.QtCore import Qt, QPoint, QPointF
+from PySide6.QtGui import QPainter, QPen, QGuiApplication
+from PySide6.QtWidgets import QComboBox, QMenu
 from .win11 import get_windows_accent_palette, is_windows_light_theme
 
 
@@ -214,8 +217,8 @@ QFrame#sidebar {{
     border: none;
 }}
 QFrame#left_drawer {{
-    background: {bg_drawer};
-    border-right: {border_drawer};
+    background: #191a20;
+    border: none;
 }}
 QFrame#left_drawer QFrame#sidebar {{
     background: transparent;
@@ -227,8 +230,8 @@ QFrame#card, QFrame#queue {{
     border-radius: 28px;
 }}
 QFrame#right_drawer {{
-    background: {bg_drawer};
-    border-left: {border_drawer};
+    background: #191a20;
+    border: none;
 }}
 QFrame#right_drawer QFrame#queue {{
     background: transparent;
@@ -253,19 +256,19 @@ QLabel#videoTitle {{
     color: #ffffff;
 }}
 QFrame#video_top_bar QPushButton#chip, QFrame#transport[floating="true"] QComboBox {{
-    background: #303138;
+    background: #2b2d36;
     border: none;
     border-radius: 17px;
     color: #ffffff;
     font-size: 13px;
     font-weight: 600;
     min-height: 34px;
-    padding: 0 14px;
+    padding: 0 26px 0 14px;
     qproperty-iconSize: 22px 22px;
 }}
 QFrame#video_top_bar QPushButton#chip:hover, QFrame#video_top_bar QPushButton#caption_btn:hover,
 QFrame#transport[floating="true"] QComboBox:hover {{
-    background: #464750;
+    background: #3a3d49;
 }}
 QFrame#transport[floating="true"] QComboBox QAbstractItemView {{
     color: white;
@@ -534,22 +537,22 @@ QTableWidget {{
     border: none;
     background: transparent;
     gridline-color: transparent;
-    selection-background-color: {table_selected};
+    selection-background-color: transparent;
     selection-color: {text_strong};
     outline: none;
 }}
 QTableWidget::item {{
     padding: 8px 10px;
     border-radius: 0px;
-    border-bottom: {table_border};
+    border-bottom: none;
     color: {table_item_color};
 }}
 QTableWidget::item:hover {{
-    background: {table_hover};
+    background: transparent;
     border-radius: 0px;
 }}
 QTableWidget::item:selected {{
-    background: {table_selected};
+    background: transparent;
     color: {text_strong};
     border-radius: 0px;
 }}
@@ -583,17 +586,25 @@ QListWidget::item:selected {{
 }}
 QComboBox {{
     border: {btn_border};
-    border-radius: 6px;
-    padding: 5px 12px;
+    border-radius: 8px;
+    padding: 6px 28px 6px 12px;
     background: {bg_card};
     color: {text_strong};
+    font-weight: 500;
 }}
 QComboBox:hover {{
     background: {btn_hover};
+    border-color: {btn_hover_border};
 }}
 QComboBox::drop-down {{
     border: none;
-    width: 18px;
+    width: 24px;
+    background: transparent;
+}}
+QComboBox::down-arrow {{
+    image: none;
+    width: 0px;
+    height: 0px;
 }}
 QComboBox QAbstractItemView {{
     background: {bg_card};
@@ -722,18 +733,29 @@ QPushButton#view_toggle:checked:pressed {{
 QMenu {{
     background: {menu_bg};
     border: {menu_border};
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 6px;
     color: {menu_text};
 }}
 QMenu::item {{
-    padding: 7px 20px;
-    border-radius: 4px;
+    padding: 7px 14px;
+    border-radius: 6px;
     color: {menu_text};
+}}
+QMenu::icon {{
+    padding-left: 4px;
+    padding-right: 6px;
 }}
 QMenu::item:selected {{
     background: {menu_item_hover};
     color: {text_strong};
+}}
+QMenu::item:checked {{
+    color: {accent};
+    font-weight: 600;
+}}
+QMenu::item:disabled {{
+    color: {text_disabled};
 }}
 QMenu::separator {{
     height: 1px;
@@ -756,3 +778,70 @@ QDialog, QMessageBox {{
 
 
 STYLE = get_stylesheet()
+
+
+class CleanMenu(QMenu):
+    """Frameless, rounded QMenu without sharp corner artifacts on Windows."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setWindowFlags(
+            self.windowFlags()
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.NoDropShadowWindowHint
+        )
+
+    def addMenu(self, title):
+        sub = CleanMenu(self)
+        sub.setTitle(title)
+        super().addMenu(sub)
+        return sub
+
+
+class CleanComboBox(QComboBox):
+    """Web-component style dropdown that opens a crisp rounded QMenu without scroll-arrow bars."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        col = self.palette().color(self.foregroundRole())
+        col.setAlpha(185)
+        p.setPen(QPen(col, 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        cx = self.width() - 14.0
+        cy = self.height() / 2.0
+        p.drawLine(QPointF(cx - 3.5, cy - 1.5), QPointF(cx, cy + 2.0))
+        p.drawLine(QPointF(cx, cy + 2.0), QPointF(cx + 3.5, cy - 1.5))
+        p.end()
+
+    def showPopup(self):
+        if self.count() == 0:
+            return
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        menu.setWindowFlags(
+            menu.windowFlags()
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.NoDropShadowWindowHint
+        )
+        menu.setMinimumWidth(max(self.width(), 120))
+        for idx in range(self.count()):
+            act = menu.addAction(self.itemText(idx))
+            act.setCheckable(True)
+            act.setChecked(idx == self.currentIndex())
+            act.triggered.connect(lambda checked=False, i=idx: self.setCurrentIndex(i))
+
+        menu_size = menu.sizeHint()
+        pos = self.mapToGlobal(QPoint(0, self.height() + 6))
+        screen = QGuiApplication.screenAt(pos) or QGuiApplication.primaryScreen()
+        if screen is not None:
+            avail = screen.availableGeometry()
+            if pos.y() + menu_size.height() > avail.bottom():
+                pos = self.mapToGlobal(QPoint(0, -menu_size.height() - 6))
+            if pos.x() + menu_size.width() > avail.right():
+                pos.setX(max(avail.left(), avail.right() - menu_size.width()))
+        menu.exec(pos)
+        menu.deleteLater()

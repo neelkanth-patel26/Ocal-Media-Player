@@ -190,6 +190,8 @@ def get_centered_icon(name, color='#ffffff', icon_size=15, box_size=36):
     draw_web_media_glyph(p, name, color, QRectF(offset, offset, icon_size, icon_size))
     p.end()
     icon = QIcon(pix)
+    icon.addPixmap(pix, QIcon.Mode.Selected, QIcon.State.Off)
+    icon.addPixmap(pix, QIcon.Mode.Selected, QIcon.State.On)
     _CACHE[key] = icon
     return icon
 
@@ -329,5 +331,7 @@ def get_icon(name, color='#ffffff', size=24):
 
     p.end()
     icon = QIcon(pix)
+    icon.addPixmap(pix, QIcon.Mode.Selected, QIcon.State.Off)
+    icon.addPixmap(pix, QIcon.Mode.Selected, QIcon.State.On)
     _CACHE[key] = icon
     return icon

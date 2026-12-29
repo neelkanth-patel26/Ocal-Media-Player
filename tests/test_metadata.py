@@ -2,7 +2,7 @@ import unittest
 import struct
 import tempfile
 from pathlib import Path
-from src.metadata import extract_media_metadata, _parse_id3_tags, _get_wav_duration
+from src.metadata import extract_media_metadata, write_media_metadata, _parse_id3_tags, _get_wav_duration
 
 
 class TestMetadata(unittest.TestCase):
@@ -54,6 +54,23 @@ class TestMetadata(unittest.TestCase):
         tags, total_size = _parse_id3_tags(id3_header)
         self.assertEqual(tags['duration'], 185000)
         self.assertEqual(tags['artist'], 'Test Artist')
+
+    def test_write_mp3_metadata_persists(self):
+        # Minimal valid MP3 frame (MPEG1 Layer3 128kbps 44100Hz = 417 bytes)
+        frame = b'\xff\xfb\x90\x00' + b'\x00' * 413
+        with tempfile.NamedTemporaryFile(suffix='.mp3', delete=False) as f:
+            f.write(frame * 3)
+            tmp_path = f.name
+
+        try:
+            ok, msg = write_media_metadata(tmp_path, title='New Song', artist='New Artist', album='New Album')
+            self.assertTrue(ok, msg)
+            _, tags = extract_media_metadata(tmp_path)
+            self.assertEqual(tags.get('title'), 'New Song')
+            self.assertEqual(tags.get('artist'), 'New Artist')
+            self.assertEqual(tags.get('album'), 'New Album')
+        finally:
+            Path(tmp_path).unlink(missing_ok=True)
 
 
 if __name__ == '__main__':
