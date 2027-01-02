@@ -661,7 +661,7 @@ class PlayerWindow(QMainWindow):
         ]
         for key, display_text, icon_name in nav_items:
             b = button(display_text, lambda checked=False, t=key: self.navigate(t), 'nav')
-            b.setIcon(get_navigation_icon(icon_name, nav_icon_color, accent))
+            b.setIcon(get_navigation_icon(icon_name, nav_icon_color, accent_text))
             b.setCheckable(True)
             side.addWidget(b)
             self.nav[key] = b
@@ -675,17 +675,17 @@ class PlayerWindow(QMainWindow):
         side.addStretch()
 
         self.settings_btn = button('Settings', lambda checked=False: self.navigate('Settings'), 'nav')
-        self.settings_btn.setIcon(get_navigation_icon('settings', nav_icon_color, accent))
+        self.settings_btn.setIcon(get_navigation_icon('settings', nav_icon_color, accent_text))
         self.settings_btn.setCheckable(True)
         side.addWidget(self.settings_btn)
         self.nav['Settings'] = self.settings_btn
 
         self.shortcuts_btn = button('Shortcuts', self.shortcuts_dialog, 'nav')
-        self.shortcuts_btn.setIcon(get_navigation_icon('keyboard', nav_icon_color, accent))
+        self.shortcuts_btn.setIcon(get_navigation_icon('keyboard', nav_icon_color, accent_text))
         side.addWidget(self.shortcuts_btn)
 
         self.about_btn = button('About', self.about, 'nav')
-        self.about_btn.setIcon(get_navigation_icon('info', nav_icon_color, accent))
+        self.about_btn.setIcon(get_navigation_icon('info', nav_icon_color, accent_text))
         side.addWidget(self.about_btn)
 
         for action in (self.shortcuts_btn, self.about_btn):
@@ -2635,13 +2635,13 @@ class PlayerWindow(QMainWindow):
         if hasattr(self, 'nav'):
             for key, b in self.nav.items():
                 icon_name = self.nav_icons.get(key, 'music') if hasattr(self, 'nav_icons') else 'music'
-                b.setIcon(get_navigation_icon(icon_name, nav_icon, accent))
+                b.setIcon(get_navigation_icon(icon_name, nav_icon, accent_text))
         if hasattr(self, 'settings_btn'):
-            self.settings_btn.setIcon(get_navigation_icon('settings', nav_icon, accent))
+            self.settings_btn.setIcon(get_navigation_icon('settings', nav_icon, accent_text))
         if hasattr(self, 'shortcuts_btn'):
-            self.shortcuts_btn.setIcon(get_navigation_icon('keyboard', nav_icon, accent))
+            self.shortcuts_btn.setIcon(get_navigation_icon('keyboard', nav_icon, accent_text))
         if hasattr(self, 'about_btn'):
-            self.about_btn.setIcon(get_navigation_icon('info', nav_icon, accent))
+            self.about_btn.setIcon(get_navigation_icon('info', nav_icon, accent_text))
 
         # 3. Top Header Bar
         if hasattr(self, 'open_btn'):

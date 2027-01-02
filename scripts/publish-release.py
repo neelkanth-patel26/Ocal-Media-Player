@@ -11,23 +11,20 @@ from pathlib import Path
 REPO_OWNER = 'neelkanth-patel26'
 REPO_NAME = 'Ocal Media Player'
 GITHUB_REPO = 'neelkanth-patel26/Ocal-Media-Player'
-TAG_NAME = 'v2.0.1'
-RELEASE_NAME = 'Ocal Media Player v2.0.1'
+TAG_NAME = 'v2.0.2'
+RELEASE_NAME = 'Ocal Media Player v2.0.2'
 
-RELEASE_BODY = """## Ocal Media Player v2.0.1
+RELEASE_BODY = """## Ocal Media Player v2.0.2
 
 Developer: **Ocal Software under Gaming Network Studio**  
 Repository: [neelkanth-patel26/Ocal-Media-Player](https://github.com/neelkanth-patel26/Ocal-Media-Player)
 
-### What's New in v2.0.1
-- **Dynamic Deck & Embedded Home Video**: Animated 25fps waveform playback bar with click-to-seek, plus seamless rounded-corner video playback right inside the Home deck.
-- **Permanent File Metadata Editor**: Right-click any track or video → *Edit details…* to permanently update Title, Artist, and Album tags directly in the file (`ID3v2.3`, `MP4`, `FLAC`, `OGG`, `WAV`, `ASF`) with Windows Shell refresh.
-- **Clean Rounded Dropdowns & Context Menus**: Custom frameless `CleanComboBox` and `CleanMenu` popups with zero scroll-arrow bars or corner artifacts.
-- **Curved Row Highlights & Responsive Grid View**: Theme-colored curved row selection boxes, edge-to-edge Grid View column stretching, native top-bar window dragging, and smooth resize animations.
+### What's New in v2.0.2
+- **Light Mode Accent Navigation & Filter Pills**: Active navigation pills (`Home`, `Music`, `Videos`, etc.) and filter chips (`All`, `Video`, `Music`) now consistently use the active theme accent color with high-contrast icon and text colors instead of black in Light Mode.
 
 ### Included Downloads
-- `Ocal-Media-Player-2.0.1-Setup.exe`: Complete Windows 11 installer with Start Menu shortcuts, desktop icon, and automated file associations.
-- `Ocal-Media-Player-2.0.1-Portable-x64.zip`: Standalone portable package (extract and run anywhere).
+- `Ocal-Media-Player-2.0.2-Setup.exe`: Complete Windows 11 installer with Start Menu shortcuts, desktop icon, and automated file associations.
+- `Ocal-Media-Player-2.0.2-Portable-x64.zip`: Standalone portable package (extract and run anywhere).
 """
 
 
@@ -150,8 +147,8 @@ def main():
     dist_installer = base_dir / 'dist-installer'
 
     assets_to_upload = [
-        dist_installer / 'Ocal-Media-Player-2.0.1-Setup.exe',
-        dist_installer / 'Ocal-Media-Player-2.0.1-Portable-x64.zip',
+        dist_installer / 'Ocal-Media-Player-2.0.2-Setup.exe',
+        dist_installer / 'Ocal-Media-Player-2.0.2-Portable-x64.zip',
     ]
 
     # Delete existing asset if present so we can upload the updated build

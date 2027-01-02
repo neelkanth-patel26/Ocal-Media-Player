@@ -413,11 +413,20 @@ QPushButton#nav:hover {{
     background: rgba({r}, {g}, {b}, 0.15);
 }}
 QPushButton#nav:checked {{
-    background: {text_strong};
-    color: {bg_card};
+    background: {accent};
+    color: {text};
+}}
+QPushButton#nav:checked:hover {{
+    background: {hover};
+    color: {text};
+}}
+QPushButton#nav:checked:pressed {{
+    background: {pressed};
+    color: {text};
 }}
 QPushButton#nav:focus {{
-    border-color: {accent};
+    outline: none;
+    border-color: transparent;
 }}
 QPushButton#chip {{
     border-radius: 15px;
@@ -433,20 +442,20 @@ QPushButton#chip:hover {{
     color: {text_strong};
 }}
 QPushButton#chip:checked {{
-    color: {bg_card};
-    background: {text_strong};
+    color: {text};
+    background: {accent};
     border: 1px solid transparent;
     font-weight: 600;
 }}
 QPushButton#chip:checked:hover {{
-    background: rgba({r}, {g}, {b}, 0.22);
+    background: {hover};
     border-color: transparent;
-    color: {text_strong};
+    color: {text};
 }}
 QPushButton#chip:checked:pressed {{
-    background: rgba({r}, {g}, {b}, 0.28);
+    background: {pressed};
     border-color: transparent;
-    color: {text_strong};
+    color: {text};
 }}
 QPushButton#chip:focus {{
     outline: none;
